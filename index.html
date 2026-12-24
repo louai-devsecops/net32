@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="de" dir="ltr" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Net32 — البنية التحتية للشبكات · Infrastructure Réseau</title>
+<title>Net32 — Netzwerkinfrastruktur · Infrastructure Réseau</title>
 <meta name="description" content="Net32 — البنية التحتية للشبكات (Infrastructure Réseau): منهج IPv4 بالعربية من البت والثنائي إلى التقسيم وVLSM، مع دروس وتمارين ومؤقّت دراسة ومولّد تمارين.">
 <meta name="theme-color" content="#0b1220">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -35,23 +35,23 @@
     </span>
   </a>
 
-  <nav class="nav" id="nav" aria-label="التنقل">
-    <a href="#/" data-nav="home"><span data-i18n="nav_home">الرئيسية</span></a>
-    <a href="#/timer" data-nav="timer"><span data-i18n="nav_timer">المؤقّت</span></a>
-    <a href="#/generator" data-nav="generator"><span data-i18n="nav_generator">مولّد التمارين</span></a>
-    <a href="#/notebook" data-nav="notebook"><span data-i18n="nav_notebook">دفتر الأخطاء</span><span class="badge" id="nbCount" hidden>0</span></a>
-    <a href="#/stats" data-nav="stats"><span data-i18n="nav_stats">الإحصائيات</span></a>
-    <a href="#/settings" data-nav="settings"><span data-i18n="nav_settings">الإعدادات</span></a>
+  <nav class="nav" id="nav" aria-label="Navigation">
+    <a href="#/" data-nav="home"><span data-i18n="nav_home">Startseite</span></a>
+    <a href="#/timer" data-nav="timer"><span data-i18n="nav_timer">Timer</span></a>
+    <a href="#/generator" data-nav="generator"><span data-i18n="nav_generator">Übungsgenerator</span></a>
+    <a href="#/notebook" data-nav="notebook"><span data-i18n="nav_notebook">Fehlerheft</span><span class="badge" id="nbCount" hidden>0</span></a>
+    <a href="#/stats" data-nav="stats"><span data-i18n="nav_stats">Statistiken</span></a>
+    <a href="#/settings" data-nav="settings"><span data-i18n="nav_settings">Einstellungen</span></a>
   </nav>
 
   <div class="topbar-tools">
     <a id="timerChip" class="timer-chip" href="#/timer" hidden>
       <span class="pulse"></span><span data-t="time">15:00</span>
     </a>
-    <button id="langBtn" class="lang-btn" type="button" title="تبديل اللغة" aria-label="تبديل اللغة بين العربية والألمانية (AR | DE)">
-      <span class="lang-opt" data-lang-opt="ar">AR</span><span class="lang-sep">|</span><span class="lang-opt" data-lang-opt="de">DE</span>
+    <button id="langBtn" class="lang-btn" type="button" title="Sprache wechseln" aria-label="Sprache wechseln: Arabisch / Deutsch (AR | DE)">
+      <span class="lang-opt" data-lang-opt="ar">AR</span><span class="lang-sep">|</span><span class="lang-opt on" data-lang-opt="de">DE</span>
     </button>
-    <button id="themeBtn" class="icon-btn" type="button" title="تبديل الوضع" aria-label="تبديل الوضع">🌙</button>
+    <button id="themeBtn" class="icon-btn" type="button" title="Design wechseln" aria-label="Design wechseln">🌙</button>
   </div>
 </header>
 
@@ -59,9 +59,9 @@
 
 <footer class="foot">
   <div class="foot-line">
-    <span id="footLine">Net32 — تطبيق محلي· 10 وحدات · IPv4 فقط</span>
+    <span id="footLine">Net32 — lokale App · 10 Einheiten · nur IPv4</span>
     <span class="foot-sep">·</span>
-    <a id="footSaved" href="#/settings" data-i18n="foot_saved">البيانات محفوظة في متصفحك</a>
+    <a id="footSaved" href="#/settings" data-i18n="foot_saved">Daten werden im Browser gespeichert</a>
   </div>
   <div class="foot-credits" id="footCredits"></div>
 </footer>
@@ -69,7 +69,7 @@
 <div id="toast" class="toast" hidden></div>
 
 <noscript>
-  <p style="padding:2rem;text-align:center" data-i18n="noscript">هذا التطبيق يحتاج تشغيل JavaScript في المتصفح.</p>
+  <p style="padding:2rem;text-align:center" data-i18n="noscript">Diese App benötigt JavaScript im Browser.</p>
 </noscript>
 
 <!-- المحتوى: ملفات عادية عبر <script> — تعمل على file:// بلا سيرفر -->

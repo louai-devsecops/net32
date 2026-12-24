@@ -15,9 +15,9 @@
 
   function loadLang() {
     try {
-      return localStorage.getItem(LANG_KEY) === 'de' ? 'de' : 'ar';
+      return localStorage.getItem(LANG_KEY) === 'ar' ? 'ar' : 'de';
     } catch (e) {
-      return 'ar';
+      return 'de';
     }
   }
 
