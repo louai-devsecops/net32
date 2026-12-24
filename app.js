@@ -9,7 +9,52 @@
   /* ---------------- ثوابت ---------------- */
 
   const KEY = 'netacademy.v1';
+  const LANG_KEY = 'net32_lang';
   const MASTERY = 80; // نسبة النجاح في الدرس
+  const SUBJECT_DE = 'Netzwerkinfrastruktur';
+
+  function loadLang() {
+    try {
+      return localStorage.getItem(LANG_KEY) === 'de' ? 'de' : 'ar';
+    } catch (e) {
+      return 'ar';
+    }
+  }
+
+  var lang = loadLang();
+
+  /* الترجمة المصغّرة: L('عربي', 'Deutsch') */
+  function L(ar, de) { return lang === 'de' ? de : ar; }
+
+  function dirAttr(contentLang) {
+    return contentLang === 'ar' ? ' dir="rtl" lang="ar"' : '';
+  }
+
+  function getDeUnit(num) {
+    var list = window.CURRICULUM_DE || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].unit === num) return list[i];
+    }
+    return null;
+  }
+
+  function isUnitTranslated(num) {
+    return !!getDeUnit(num);
+  }
+
+  /* أسماء الوحدات بالألمانية (الوحدات 1–9 غير مترجمة بعد) */
+  var UNIT_DE = {
+    0: { title: 'Rechenwerkzeuge', subtitle: 'Bit · Binär · Zweierpotenzen · AND' },
+    1: { title: 'Grundlagen der Netzwerke', subtitle: 'Adressen · Unicast/Broadcast/Multicast · Geräte' },
+    2: { title: 'OSI-Modell', subtitle: 'Die sieben Schichten · PDU · Encapsulation' },
+    3: { title: 'TCP/IP-Modell', subtitle: '4 Schichten · Vergleich mit OSI · Der Weg der Daten' },
+    4: { title: 'IPv4: Aufbau und Klassen', subtitle: '32 Bit · Network-/Host-Teil · A/B/C/D/E' },
+    5: { title: 'Subnetzmaske und CIDR', subtitle: 'Maske · Prefix /n · Anzahl der Hosts' },
+    6: { title: 'Netzwerk- und Broadcast-Adresse', subtitle: 'AND · Network · Broadcast · Range · Gateway' },
+    7: { title: 'Private und besondere Adressen', subtitle: 'RFC1918 · APIPA · Loopback · Multicast · Broadcast' },
+    8: { title: 'FLSM — gleichmäßige Aufteilung', subtitle: 'Geliehene Bits · aus Netzanzahl · aus Hostanzahl' },
+    9: { title: 'VLSM und Design', subtitle: 'Unterschiedliche Größen · wann man es nutzt · Adressplan' }
+  };
 
   /* ---------------- البصمة (branding.js) ---------------- */
 
@@ -23,6 +68,19 @@
     fr: (BRAND.subject && BRAND.subject.fr) || 'Infrastructure Réseau'
   };
   const APP_TITLE = APP_NAME.ar + ' — ' + SUBJECT.ar + (SUBJECT.fr ? ' · ' + SUBJECT.fr : '');
+  const APP_TITLE_DE = APP_NAME.ar + ' — ' + SUBJECT_DE + (SUBJECT.fr ? ' · ' + SUBJECT.fr : '');
+
+  function appTitle() { return lang === 'de' ? APP_TITLE_DE : APP_TITLE; }
+  function subjectName() { return lang === 'de' ? SUBJECT_DE : SUBJECT.ar; }
+
+  function brandValue(x) {
+    if (!x) return '';
+    if (lang === 'de') {
+      if (typeof x === 'string') return x.trim();
+      return String(x.en || x.ar || x.fr || '').trim();
+    }
+    return label(x);
+  }
 
   function label(x) {
     if (!x) return '';
@@ -86,6 +144,12 @@
     sec = Math.round(sec || 0);
     var h = Math.floor(sec / 3600);
     var m = Math.round((sec % 3600) / 60);
+    if (lang === 'de') {
+      if (h && m) return h + ' Std. ' + m + ' Min.';
+      if (h) return h + ' Std.';
+      if (m) return m + ' Min.';
+      return sec + ' Sek.';
+    }
     if (h && m) return h + ' س ' + m + ' د';
     if (h) return h + ' س';
     if (m) return m + ' د';
@@ -150,7 +214,8 @@
     } catch (e) {
       if (!saveWarned) {
         saveWarned = true;
-        toast('⚠️ تعذّر حفظ التقدّم في المتصفح — استعمل «تصدير» للاحتياط');
+        toast(L('⚠️ تعذّر حفظ التقدّم في المتصفح — استعمل «تصدير» للاحتياط',
+          '⚠️ Fortschritt konnte nicht im Browser gespeichert werden – nutze „Exportieren“ als Sicherung'));
       }
     }
   }
@@ -164,9 +229,52 @@
     return ALL.filter(function (x) { return isDone(x.lesson.id); }).length;
   }
 
+  function localizedLesson(unitNum, l) {
+    if (lang === 'de') {
+      var du = getDeUnit(unitNum);
+      if (du && Array.isArray(du.lessons)) {
+        for (var i = 0; i < du.lessons.length; i++) {
+          if (du.lessons[i] && du.lessons[i].id === l.id) {
+            return { lesson: du.lessons[i], contentLang: 'de', translated: true };
+          }
+        }
+      }
+    }
+    return { lesson: l, contentLang: 'ar', translated: false };
+  }
+
   function findLesson(id) {
-    for (var i = 0; i < ALL.length; i++) if (ALL[i].lesson.id === id) return ALL[i];
+    for (var i = 0; i < ALL.length; i++) {
+      if (ALL[i].lesson.id === id) {
+        var loc = localizedLesson(ALL[i].unit.unit, ALL[i].lesson);
+        return {
+          unit: ALL[i].unit,
+          lesson: loc.lesson,
+          original: ALL[i].lesson,
+          contentLang: loc.contentLang,
+          translated: loc.translated
+        };
+      }
+    }
     return null;
+  }
+
+  function unitTitle(u) {
+    if (lang === 'de') {
+      var du = getDeUnit(u.unit);
+      if (du && du.title) return du.title;
+      if (UNIT_DE[u.unit] && UNIT_DE[u.unit].title) return UNIT_DE[u.unit].title;
+    }
+    return u.title;
+  }
+
+  function unitSubtitle(u) {
+    if (lang === 'de') {
+      var du = getDeUnit(u.unit);
+      if (du && du.subtitle) return du.subtitle;
+      if (UNIT_DE[u.unit] && UNIT_DE[u.unit].subtitle) return UNIT_DE[u.unit].subtitle;
+    }
+    return u.subtitle;
   }
 
   function nextIncompleteId() {
@@ -315,14 +423,14 @@
       if (st.mode === 'pomodoro') {
         var nextPhase = st.phase === 'work' ? 'break' : 'work';
         toast(nextPhase === 'break'
-          ? '✅ انتهت جلسة العمل — خذ راحة قصيرة'
-          : '☕ انتهت الراحة — ابدأ جلسة عمل جديدة');
+          ? L('✅ انتهت جلسة العمل — خذ راحة قصيرة', '✅ Arbeitseinheit beendet – gönn dir eine kurze Pause')
+          : L('☕ انتهت الراحة — ابدأ جلسة عمل جديدة', '☕ Pause beendet – starte eine neue Arbeitseinheit'));
         st.phase = nextPhase;
         st.total = (nextPhase === 'work' ? state.settings.pomodoroWork : state.settings.pomodoroBreak) * 60;
         st.remaining = st.total;
         st.endAt = 0;
       } else {
-        toast('⏳ انتهى وقت الدرس — انتقل إلى التمارين');
+        toast(L('⏳ انتهى وقت الدرس — انتقل إلى التمارين', '⏳ Lernzeit beendet – gehe zu den Übungen'));
       }
       save();
       this.paint();
@@ -332,10 +440,10 @@
       var st = this.st;
       if (st.mode === 'pomodoro') {
         return st.phase === 'work'
-          ? 'جلسة عمل — ' + state.settings.pomodoroWork + ' دقيقة'
-          : 'راحة — ' + state.settings.pomodoroBreak + ' دقائق';
+          ? L('جلسة عمل — ' + state.settings.pomodoroWork + ' دقيقة', 'Arbeitseinheit – ' + state.settings.pomodoroWork + ' Minuten')
+          : L('راحة — ' + state.settings.pomodoroBreak + ' دقائق', 'Pause – ' + state.settings.pomodoroBreak + ' Minuten');
       }
-      return 'مؤقّت الدرس — ' + state.settings.lessonMinutes + ' دقيقة';
+      return L('مؤقّت الدرس — ' + state.settings.lessonMinutes + ' دقيقة', 'Lerntimer – ' + state.settings.lessonMinutes + ' Minuten');
     },
 
     paint: function () {
@@ -344,7 +452,7 @@
 
       $$('[data-t="time"]').forEach(function (e) { e.textContent = fmtTime(st.remaining); });
       $$('[data-t="phase"]').forEach(function (e) { e.textContent = Timer.label(); });
-      $$('[data-t="start"]').forEach(function (b) { b.textContent = st.running ? 'إيقاف مؤقت' : 'تشغيل'; });
+      $$('[data-t="start"]').forEach(function (b) { b.textContent = st.running ? L('إيقاف مؤقت', 'Pausieren') : L('تشغيل', 'Starten'); });
       $$('.timer-panel [data-mode]').forEach(function (b) {
         b.classList.toggle('on', b.dataset.mode === st.mode);
       });
@@ -371,7 +479,7 @@
       }
 
       if (st.running) document.title = fmtTime(st.remaining) + ' · ' + APP_NAME.ar;
-      else document.title = APP_TITLE;
+      else document.title = appTitle();
     }
   };
 
@@ -399,15 +507,16 @@
       hourglass() +
       '<div class="timer-body">' +
       '<div class="timer-mode">' +
-      '<button type="button" data-mode="lesson" class="' + (st.mode === 'lesson' ? 'on' : '') + '">درس ' + state.settings.lessonMinutes + ' د</button>' +
-      '<button type="button" data-mode="pomodoro" class="' + (st.mode === 'pomodoro' ? 'on' : '') + '">بومودورو ' + state.settings.pomodoroWork + '/' + state.settings.pomodoroBreak + '</button>' +
+      '<button type="button" data-mode="lesson" class="' + (st.mode === 'lesson' ? 'on' : '') + '">' +
+      L('درس ' + state.settings.lessonMinutes + ' د', 'Lektion ' + state.settings.lessonMinutes + ' Min.') + '</button>' +
+      '<button type="button" data-mode="pomodoro" class="' + (st.mode === 'pomodoro' ? 'on' : '') + '">Pomodoro ' + state.settings.pomodoroWork + '/' + state.settings.pomodoroBreak + '</button>' +
       '</div>' +
       '<div class="timer-time" data-t="time">' + fmtTime(st.remaining) + '</div>' +
       '<div class="timer-sub" data-t="phase">' + esc(Timer.label()) + '</div>' +
       '<div class="timer-btns">' +
-      '<button type="button" class="btn btn-primary btn-sm" data-t="start" id="tStart">' + (st.running ? 'إيقاف مؤقت' : 'تشغيل') + '</button>' +
-      '<button type="button" class="btn btn-sm" id="tReset">تصفير</button>' +
-      (small ? '<a class="btn btn-sm btn-ghost" href="#/timer">المؤقّت الكامل</a>' : '') +
+      '<button type="button" class="btn btn-primary btn-sm" data-t="start" id="tStart">' + (st.running ? L('إيقاف مؤقت', 'Pausieren') : L('تشغيل', 'Starten')) + '</button>' +
+      '<button type="button" class="btn btn-sm" id="tReset">' + L('تصفير', 'Zurücksetzen') + '</button>' +
+      (small ? '<a class="btn btn-sm btn-ghost" href="#/timer">' + L('المؤقّت الكامل', 'Zum vollständigen Timer') + '</a>' : '') +
       '</div>' +
       '</div>' +
       '</div>';
@@ -444,6 +553,13 @@
 
   /* ---------------- الصفحة الرئيسية ---------------- */
 
+  function unitStatusChip(num) {
+    if (lang !== 'de') return '';
+    var ok = isUnitTranslated(num);
+    return '<span class="chip ' + (ok ? 'ok' : 'warn') + ' status-chip">' +
+      (ok ? 'Auf Deutsch verfügbar' : 'Auf Deutsch in Arbeit') + '</span>';
+  }
+
   function unitCard(u) {
     var done = u.lessons.filter(function (l) { return isDone(l.id); }).length;
     var pct = u.lessons.length ? Math.round(done / u.lessons.length * 100) : 0;
@@ -451,11 +567,12 @@
       '<a class="unit-card' + (done === u.lessons.length ? ' is-done' : '') + '" href="#/unit/' + u.unit + '">' +
       '<span class="unit-num">' + u.unit + '</span>' +
       '<span class="unit-main">' +
-      '<b>' + esc(u.title) + '</b>' +
-      '<small>' + esc(u.subtitle) + ' · ' + u.hours + ' ساعات</small>' +
+      '<b>' + esc(unitTitle(u)) + '</b>' +
+      '<small>' + esc(unitSubtitle(u)) + ' · ' + u.hours + L(' ساعات', ' Stunden') + '</small>' +
+      unitStatusChip(u.unit) +
       '</span>' +
       '<span class="unit-side">' +
-      '<span class="count"><b>' + done + '</b> / ' + u.lessons.length + ' دروس</span>' +
+      '<span class="count"><b>' + done + '</b> / ' + u.lessons.length + L(' دروس', ' Lektionen') + '</span>' +
       '<span class="bar"><i style="width:' + pct + '%"></i></span>' +
       '</span>' +
       '</a>';
@@ -469,27 +586,30 @@
     return '' +
       '<section class="hero">' +
       '<div>' +
-      '<div class="hero-kicker"><span>' + esc(SUBJECT.ar) + '</span><span class="sep">·</span><bdi dir="ltr">' + esc(SUBJECT.fr) + '</bdi></div>' +
-      '<h1>أتقن <em>IPv4</em> خطوة بخطوة</h1>' +
-      '<p>منهج كامل بالعربية: من البت والثنائي إلى حساب الشبكات والبث وVLSM — دروس قصيرة، مؤقّت 15 دقيقة، وتمارين تُصحّح لك فورًا.</p>' +
+      '<div class="hero-kicker"><span>' + esc(subjectName()) + '</span><span class="sep">·</span><bdi dir="ltr">' + esc(SUBJECT.fr) + '</bdi></div>' +
+      '<h1>' + L('أتقن <em>IPv4</em> خطوة بخطوة', 'Meistere <em>IPv4</em> Schritt für Schritt') + '</h1>' +
+      '<p>' + L('منهج كامل بالعربية: من البت والثنائي إلى حساب الشبكات والبث وVLSM — دروس قصيرة، مؤقّت 15 دقيقة، وتمارين تُصحّح لك فورًا.',
+        'Interaktiver IPv4-Kurs: von Bits und Binärzahlen bis zur Netzwerk- und Broadcast-Berechnung und VLSM – kurze Lektionen, 15-Minuten-Timer und Übungen mit sofortiger Korrektur. Die Oberfläche und Einheit 0 sind auf Deutsch verfügbar, die übrigen Einheiten sind in Arbeit.') + '</p>' +
       '<div class="hero-actions">' +
-      '<a class="btn btn-primary" href="#/lesson/' + (nid || '0.1') + '">' + (done > 0 ? 'متابعة التعلّم' : 'ابدأ من الدرس الأول') + '</a>' +
-      '<a class="btn" href="#/generator">مولّد تمارين عشوائي</a>' +
+      '<a class="btn btn-primary" href="#/lesson/' + (nid || '0.1') + '">' + (done > 0 ? L('متابعة التعلّم', 'Weiterlernen') : L('ابدأ من الدرس الأول', 'Mit der ersten Lektion beginnen')) + '</a>' +
+      '<a class="btn" href="#/generator">' + L('مولّد تمارين عشوائي', 'Zufälliger Übungsgenerator') + '</a>' +
       '</div>' +
       '</div>' +
       '<div class="hero-progress">' +
-      '<div class="ring" style="--p:' + pct + '"><div><b>' + pct + '%</b><small>' + done + ' / ' + TOTAL + ' درسًا</small></div></div>' +
-      '<span class="cap">' + (pct === 100 ? 'أكملت المنهج 🎉' : 'تقدّمك الكلي') + '</span>' +
+      '<div class="ring" style="--p:' + pct + '"><div><b>' + pct + '%</b><small>' + done + ' / ' + TOTAL + L(' درسًا', ' Lektionen') + '</small></div></div>' +
+      '<span class="cap">' + (pct === 100 ? L('أكملت المنهج 🎉', 'Lehrgang abgeschlossen 🎉') : L('تقدّمك الكلي', 'Dein Gesamtfortschritt')) + '</span>' +
       '</div>' +
       '</section>' +
 
       '<div class="quick">' +
-      '<a href="#/lesson/' + (nid || '0.1') + '"><span class="q-ico">▶</span><span><b>الدرس التالي</b><small>' + (nl ? esc(nl.lesson.title) : '—') + '</small></span></a>' +
-      '<a href="#/timer"><span class="q-ico">⏳</span><span><b>مؤقّت الدراسة</b><small>' + state.settings.lessonMinutes + ' دقيقة + بومودورو</small></span></a>' +
-      '<a href="#/notebook"><span class="q-ico">📕</span><span><b>دفتر الأخطاء</b><small>' + state.notebook.length + ' عنصرًا للمراجعة</small></span></a>' +
+      '<a href="#/lesson/' + (nid || '0.1') + '"><span class="q-ico">▶</span><span><b>' + L('الدرس التالي', 'Nächste Lektion') + '</b><small>' + (nl ? '<bdi' + dirAttr(nl.contentLang) + '>' + esc(nl.lesson.title) + '</bdi>' : '—') + '</small></span></a>' +
+      '<a href="#/timer"><span class="q-ico">⏳</span><span><b>' + L('مؤقّت الدراسة', 'Lerntimer') + '</b><small>' + state.settings.lessonMinutes + L(' دقيقة + بومودورو', ' Minuten + Pomodoro') + '</small></span></a>' +
+      '<a href="#/notebook"><span class="q-ico">📕</span><span><b>' + L('دفتر الأخطاء', 'Fehlerheft') + '</b><small>' + (lang === 'de'
+        ? (state.notebook.length === 1 ? '1 Eintrag zur Wiederholung' : state.notebook.length + ' Einträge zur Wiederholung')
+        : state.notebook.length + ' عنصرًا للمراجعة') + '</small></span></a>' +
       '</div>' +
 
-      '<div class="section-title"><h2>الوحدات</h2><span>' + UNITS.length + ' وحدات · ' + TOTAL + ' درسًا</span></div>' +
+      '<div class="section-title"><h2>' + L('الوحدات', 'Einheiten') + '</h2><span>' + UNITS.length + L(' وحدات · ', ' Einheiten · ') + TOTAL + L(' درسًا', ' Lektionen') + '</span></div>' +
       '<div class="units">' + UNITS.map(unitCard).join('') + '</div>';
   }
 
@@ -498,35 +618,49 @@
   function viewUnit(num) {
     var u = null;
     for (var i = 0; i < UNITS.length; i++) if (UNITS[i].unit === num) u = UNITS[i];
-    if (!u) return notFound('الوحدة غير موجودة');
+    if (!u) return notFound(L('الوحدة غير موجودة', 'Einheit nicht gefunden'));
 
-    var done = u.lessons.filter(function (l) { return isDone(l.id); }).length;
+    var effLessons = u.lessons.map(function (l) {
+      var loc = localizedLesson(u.unit, l);
+      return { lesson: loc.lesson, contentLang: loc.contentLang };
+    });
+
+    var done = effLessons.filter(function (x) { return isDone(x.lesson.id); }).length;
     var firstOpen = null;
-    for (var j = 0; j < u.lessons.length; j++) if (!isDone(u.lessons[j].id)) { firstOpen = u.lessons[j].id; break; }
+    for (var j = 0; j < effLessons.length; j++) if (!isDone(effLessons[j].lesson.id)) { firstOpen = effLessons[j].lesson.id; break; }
+
+    var fallback = lang === 'de' && !isUnitTranslated(u.unit);
+    var banner = fallback
+      ? '<div class="lang-banner" role="note">Diese Einheit ist noch nicht auf Deutsch übersetzt – du siehst die arabische Originalversion.</div>'
+      : '';
+    var status = lang === 'de' ? unitStatusChip(u.unit) : '';
 
     return '' +
-      '<div class="crumbs"><a href="#/">الرئيسية</a><span class="sep">/</span><span>الوحدة ' + u.unit + '</span></div>' +
+      '<div class="crumbs"><a href="#/">' + L('الرئيسية', 'Startseite') + '</a><span class="sep">/</span><span>' + L('الوحدة ', 'Einheit ') + u.unit + '</span></div>' +
+      banner +
       '<div class="unit-head">' +
       '<span class="unit-num">' + u.unit + '</span>' +
-      '<div><h1>' + esc(u.title) + '</h1><p>' + esc(u.subtitle) + ' · ' + u.hours + ' ساعات · ' + u.lessons.length + ' دروس</p></div>' +
+      '<div><h1>' + esc(unitTitle(u)) + '</h1><p>' + esc(unitSubtitle(u)) + ' · ' + u.hours + L(' ساعات', ' Stunden') + ' · ' + effLessons.length + L(' دروس', ' Lektionen') + '</p>' + status + '</div>' +
       '<div class="spacer"></div>' +
       '<a class="btn btn-primary btn-sm" href="#/lesson/' + (firstOpen || u.lessons[0].id) + '">' +
-      (firstOpen ? 'ابدأ من الدرس ' + firstOpen : 'مراجعة من البداية') +
+      (firstOpen ? L('ابدأ من الدرس ' + firstOpen, 'Mit Lektion ' + firstOpen + ' beginnen') : L('مراجعة من البداية', 'Von Anfang an wiederholen')) +
       '</a>' +
       '</div>' +
 
-      '<div class="section-title"><h2>الدروس</h2><span>' + done + ' / ' + u.lessons.length + ' مكتمل</span></div>' +
+      '<div class="section-title"><h2>' + L('الدروس', 'Lektionen') + '</h2><span>' + done + ' / ' + effLessons.length + L(' مكتمل', ' abgeschlossen') + '</span></div>' +
       '<div class="lesson-list">' +
-      u.lessons.map(function (l) {
+      effLessons.map(function (x) {
+        var l = x.lesson;
         var p = state.progress.lessons[l.id] || {};
         var d = !!p.done;
+        var ca = dirAttr(x.contentLang);
         return '' +
           '<a class="lesson-row' + (d ? ' done' : '') + '" href="#/lesson/' + l.id + '">' +
           '<span class="st">' + (d ? '✓' : l.id) + '</span>' +
-          '<span class="l-main"><b>' + esc(l.title) + '</b><small>' + esc(l.goal) + '</small></span>' +
+          '<span class="l-main"><b' + ca + '>' + esc(l.title) + '</b><small' + ca + '>' + esc(l.goal) + '</small></span>' +
           '<span class="l-meta">' +
-          '<div>⏱ ' + l.minutes + ' د · ' + l.drills.length + ' تمارين</div>' +
-          (p.best ? '<div class="score">أفضل نتيجة: ' + p.best + '%</div>' : '<div>لم يبدأ</div>') +
+          '<div>⏱ ' + l.minutes + L(' د · ', ' Min. · ') + l.drills.length + L(' تمارين', ' Übungen') + '</div>' +
+          (p.best ? '<div class="score">' + L('أفضل نتيجة: ', 'Bestes Ergebnis: ') + p.best + '%</div>' : '<div>' + L('لم يبدأ', 'Nicht begonnen') + '</div>') +
           '</span>' +
           '</a>';
       }).join('') +
@@ -534,8 +668,8 @@
   }
 
   function notFound(msg) {
-    return '<div class="empty"><span class="big">🔎</span>' + esc(msg || 'الصفحة غير موجودة') +
-      '<div class="cta-row" style="justify-content:center"><a class="btn" href="#/">العودة للرئيسية</a></div></div>';
+    return '<div class="empty"><span class="big">🔎</span>' + esc(msg || L('الصفحة غير موجودة', 'Seite nicht gefunden')) +
+      '<div class="cta-row" style="justify-content:center"><a class="btn" href="#/">' + L('العودة للرئيسية', 'Zur Startseite') + '</a></div></div>';
   }
 
   /* ---------------- الدرس ---------------- */
@@ -544,26 +678,34 @@
 
   function viewLesson(id) {
     var f = findLesson(id);
-    if (!f) return notFound('الدرس غير موجود');
+    if (!f) return notFound(L('الدرس غير موجود', 'Lektion nicht gefunden'));
     var u = f.unit, l = f.lesson;
+    var cLang = f.contentLang;
+    var ca = dirAttr(cLang);
     var p = state.progress.lessons[id] || {};
     var drilling = drillSession && drillSession.lessonId === id;
+    var fallback = lang === 'de' && cLang === 'ar';
+
+    var banner = fallback
+      ? '<div class="lang-banner" role="note">Diese Einheit ist noch nicht auf Deutsch übersetzt – du siehst die arabische Originalversion.</div>'
+      : '';
 
     var head = '' +
-      '<div class="crumbs"><a href="#/">الرئيسية</a><span class="sep">/</span>' +
-      '<a href="#/unit/' + u.unit + '">الوحدة ' + u.unit + '</a><span class="sep">/</span>' +
-      '<span>' + esc(l.title) + '</span></div>' +
+      '<div class="crumbs"><a href="#/">' + L('الرئيسية', 'Startseite') + '</a><span class="sep">/</span>' +
+      '<a href="#/unit/' + u.unit + '">' + L('الوحدة ', 'Einheit ') + u.unit + '</a><span class="sep">/</span>' +
+      '<span' + ca + '>' + esc(l.title) + '</span></div>' +
+      banner +
       '<div class="lesson-head">' +
-      '<h1>' + esc(l.title) + '</h1>' +
+      '<h1' + ca + '>' + esc(l.title) + '</h1>' +
       '<div class="lesson-meta">' +
-      '<span class="chip accent">' + esc(u.title) + '</span>' +
-      '<span class="chip">⏱ ' + l.minutes + ' دقيقة</span>' +
-      '<span class="chip">🎯 ' + l.drills.length + ' تمارين</span>' +
-      (p.done ? '<span class="chip ok">✓ مكتمل</span>' : '') +
-      (p.best ? '<span class="chip">أفضل نتيجة ' + p.best + '%</span>' : '') +
+      '<span class="chip accent">' + esc(unitTitle(u)) + '</span>' +
+      '<span class="chip">⏱ ' + l.minutes + L(' دقيقة', ' Minuten') + '</span>' +
+      '<span class="chip">🎯 ' + l.drills.length + L(' تمارين', ' Übungen') + '</span>' +
+      (p.done ? '<span class="chip ok">✓ ' + L('مكتمل', 'Abgeschlossen') + '</span>' : '') +
+      (p.best ? '<span class="chip">' + L('أفضل نتيجة ', 'Bestes Ergebnis ') + p.best + '%</span>' : '') +
       '</div>' +
       '</div>' +
-      '<div class="goal"><b>الهدف:</b> ' + esc(l.goal) + '</div>';
+      '<div class="goal"><b>' + L('الهدف:', 'Ziel:') + '</b> <bdi' + ca + '>' + esc(l.goal) + '</bdi></div>';
 
     if (drilling) return head + '<div id="drillBox"></div>';
 
@@ -573,19 +715,19 @@
     return head +
       timerPanel(true) +
       '<div class="card">' +
-      '<h2><span class="ico">📘</span> الشرح</h2>' +
-      '<ul class="theory">' + theory + '</ul>' +
+      '<h2><span class="ico">📘</span> ' + L('الشرح', 'Erklärung') + '</h2>' +
+      '<ul class="theory"' + ca + '>' + theory + '</ul>' +
       '</div>' +
       '<div class="card example">' +
-      '<h2><span class="ico">🧮</span> مثال محلول</h2>' +
-      '<div class="given">' + md(l.example.given) + '</div>' +
-      '<ol>' + steps + '</ol>' +
-      '<div class="answer">' + esc(l.example.answer) + '</div>' +
+      '<h2><span class="ico">🧮</span> ' + L('مثال محلول', 'Gelöstes Beispiel') + '</h2>' +
+      '<div class="given"' + ca + '>' + md(l.example.given) + '</div>' +
+      '<ol' + ca + '>' + steps + '</ol>' +
+      '<div class="answer"><span class="answer-label">' + L('النتيجة: ', 'Ergebnis: ') + '</span><bdi' + ca + '>' + esc(l.example.answer) + '</bdi></div>' +
       '</div>' +
       '<div class="cta-row">' +
-      '<button type="button" class="btn btn-primary" id="startDrills">ابدأ التمارين (' + l.drills.length + ')</button>' +
-      (p.done ? '<button type="button" class="btn" id="redoDrills">أعد التمارين</button>' : '') +
-      '<span class="cta-note">النجاح = ' + MASTERY + '% أو أكثر · الأخطاء تُحفظ في دفتر الأخطاء</span>' +
+      '<button type="button" class="btn btn-primary" id="startDrills">' + L('ابدأ التمارين (', 'Übungen starten (') + l.drills.length + ')</button>' +
+      (p.done ? '<button type="button" class="btn" id="redoDrills">' + L('أعد التمارين', 'Übungen wiederholen') + '</button>' : '') +
+      '<span class="cta-note">' + L('النجاح = ' + MASTERY + '% أو أكثر · الأخطاء تُحفظ في دفتر الأخطاء', 'Bestehen ab ' + MASTERY + ' % · Fehler werden im Fehlerheft gespeichert') + '</span>' +
       '</div>';
   }
 
@@ -597,6 +739,7 @@
     drillSession = {
       lessonId: id,
       drills: f.lesson.drills.slice(),
+      contentLang: f.contentLang,
       i: 0,
       correct: 0,
       answers: [],
@@ -604,6 +747,14 @@
       finished: false
     };
     render();
+  }
+
+  function syncDrillLang() {
+    if (!drillSession) return;
+    var f = findLesson(drillSession.lessonId);
+    if (!f) return;
+    drillSession.drills = f.lesson.drills.slice();
+    drillSession.contentLang = f.contentLang;
   }
 
   function checkInputAnswer(d, val) {
@@ -681,14 +832,15 @@
     renderNavBadges();
   }
 
-  function drillFeedbackHtml(d, ans) {
+  function drillFeedbackHtml(d, ans, contentLang) {
     var ok = ans && ans.ok;
     var correctText = d.type === 'mcq' ? d.options[Number(d.answer)] : d.answer;
+    var ca = dirAttr(contentLang);
     return '' +
       '<div class="feedback ' + (ok ? 'ok' : 'bad') + '">' +
-      '<div class="fb-head">' + (ok ? '✓ صحيح' : '✕ خطأ') + '</div>' +
-      (!ok ? '<div class="fb-correct">الصحيح: <code>' + esc(correctText) + '</code></div>' : '') +
-      '<div class="fb-explain">' + md(d.explain || '') + '</div>' +
+      '<div class="fb-head">' + (ok ? L('✓ صحيح', '✓ Richtig') : L('✕ خطأ', '✕ Falsch')) + '</div>' +
+      (!ok ? '<div class="fb-correct">' + L('الصحيح: ', 'Richtig: ') + '<code dir="ltr">' + esc(correctText) + '</code></div>' : '') +
+      '<div class="fb-explain"' + ca + '>' + md(d.explain || '') + '</div>' +
       '</div>';
   }
 
@@ -703,10 +855,12 @@
     var ans = s.answers[s.i];
     var pct = Math.round((s.i) / s.drills.length * 100);
     var total = s.drills.length;
+    var cLang = s.contentLang || 'ar';
+    var ca = dirAttr(cLang);
 
     var body = '';
     if (d.type === 'mcq') {
-      body = '<div class="options">' + d.options.map(function (opt, idx) {
+      body = '<div class="options"' + ca + '>' + d.options.map(function (opt, idx) {
         var cls = 'option';
         if (ans) {
           if (idx === Number(d.answer)) cls += ' correct';
@@ -723,8 +877,8 @@
       var cls2 = ans ? (ans.ok ? 'correct' : 'wrong') : '';
       body = '' +
         '<div class="input-row">' +
-        '<input type="text" id="drillInput" class="' + cls2 + '" value="' + val + '" placeholder="اكتب الجواب…" autocomplete="off" spellcheck="false" dir="ltr"' + (ans ? ' disabled' : '') + '>' +
-        (!ans ? '<button type="button" class="btn btn-primary" id="drillSubmit">تحقّق</button>' : '') +
+        '<input type="text" id="drillInput" class="' + cls2 + '" value="' + val + '" placeholder="' + esc(L('اكتب الجواب…', 'Antwort eingeben…')) + '" autocomplete="off" spellcheck="false" dir="ltr"' + (ans ? ' disabled' : '') + '>' +
+        (!ans ? '<button type="button" class="btn btn-primary" id="drillSubmit">' + L('تحقّق', 'Prüfen') + '</button>' : '') +
         '</div>';
     }
 
@@ -736,12 +890,14 @@
       '<span class="idx">' + s.correct + ' ✓</span>' +
       '</div>' +
       '<div class="drill-card">' +
-      '<div class="drill-q">' + md(d.q) + '</div>' +
+      '<div class="drill-q"' + ca + '>' + md(d.q) + '</div>' +
       body +
-      (ans ? drillFeedbackHtml(d, ans) : '') +
+      (ans ? drillFeedbackHtml(d, ans, cLang) : '') +
       '<div class="drill-foot">' +
-      '<span class="hint">' + (d.type === 'mcq' ? 'اختر جوابًا (أو اضغط 1–4)' : 'Enter للتحقق') + '</span>' +
-      (ans ? '<button type="button" class="btn btn-primary" id="drillNext">' + (s.i + 1 === total ? 'النتيجة' : 'التالي') + '</button>' : '') +
+      '<span class="hint">' + (d.type === 'mcq'
+        ? L('اختر جوابًا (أو اضغط 1–4)', 'Antwort auswählen (oder 1–4 drücken)')
+        : L('Enter للتحقق', 'Enter zum Prüfen')) + '</span>' +
+      (ans ? '<button type="button" class="btn btn-primary" id="drillNext">' + ((s.i + 1 === total) ? L('النتيجة', 'Ergebnis') : L('التالي', 'Weiter')) + '</button>' : '') +
       '</div>' +
       '</div>' +
       '</div>';
@@ -765,11 +921,13 @@
     var total = s.drills.length || 1;
     var score = Math.round(s.correct / total * 100);
     var passed = score >= MASTERY;
+    var cLang = s.contentLang || 'ar';
+    var ca = dirAttr(cLang);
     var wrong = [];
     s.answers.forEach(function (a, idx) {
       if (a && !a.ok) {
         var d = s.drills[idx];
-        wrong.push('<div class="wrong-item"><b>' + md(d.q) + '</b><br>الصحيح: <code>' +
+        wrong.push('<div class="wrong-item"><b' + ca + '>' + md(d.q) + '</b><br>' + L('الصحيح: ', 'Richtig: ') + '<code dir="ltr">' +
           esc(d.type === 'mcq' ? d.options[Number(d.answer)] : d.answer) + '</code></div>');
       }
     });
@@ -777,14 +935,14 @@
     return '' +
       '<div class="result">' +
       '<div class="ring" style="--p:' + score + '"><div><b>' + score + '%</b><small>' + s.correct + ' / ' + total + '</small></div></div>' +
-      '<h2>' + (passed ? '🎉 أتقنت الدرس' : 'لم تصل بعد إلى ' + MASTERY + '%') + '</h2>' +
+      '<h2>' + (passed ? L('🎉 أتقنت الدرس', '🎉 Lektion gemeistert') : L('لم تصل بعد إلى ' + MASTERY + '%', 'Noch nicht ' + MASTERY + ' % erreicht')) + '</h2>' +
       '<p>' + (passed
-        ? 'سُجّل الدرس كمكتمل. راجع الأخطاء إن وُجدت ثم انتقل للدرس التالي.'
-        : 'أعد المحاولة — الهدف هو ' + MASTERY + '% على الأقل. الأخطاء محفوظة في دفتر الأخطاء.') + '</p>' +
+        ? L('سُجّل الدرس كمكتمل. راجع الأخطاء إن وُجدت ثم انتقل للدرس التالي.', 'Die Lektion wurde als abgeschlossen gespeichert. Prüfe gegebenenfalls die Fehler und gehe dann zur nächsten Lektion.')
+        : L('أعد المحاولة — الهدف هو ' + MASTERY + '% على الأقل. الأخطاء محفوظة في دفتر الأخطاء.', 'Versuche es erneut – das Ziel sind mindestens ' + MASTERY + ' %. Fehler werden im Fehlerheft gespeichert.')) + '</p>' +
       '<div class="cta-row">' +
-      '<button type="button" class="btn btn-primary" id="resRetry">أعد التمارين</button>' +
-      (passed && nextLessonId(s.lessonId) ? '<a class="btn" href="#/lesson/' + nextLessonId(s.lessonId) + '">الدرس التالي</a>' : '') +
-      '<a class="btn btn-ghost" href="#/unit/' + findLesson(s.lessonId).unit.unit + '">رجوع للوحدة</a>' +
+      '<button type="button" class="btn btn-primary" id="resRetry">' + L('أعد التمارين', 'Übungen wiederholen') + '</button>' +
+      (passed && nextLessonId(s.lessonId) ? '<a class="btn" href="#/lesson/' + nextLessonId(s.lessonId) + '">' + L('الدرس التالي', 'Nächste Lektion') + '</a>' : '') +
+      '<a class="btn btn-ghost" href="#/unit/' + findLesson(s.lessonId).unit.unit + '">' + L('رجوع للوحدة', 'Zurück zur Einheit') + '</a>' +
       '</div>' +
       (wrong.length ? '<div class="wrong-list">' + wrong.join('') + '</div>' : '') +
       '</div>';
@@ -798,16 +956,18 @@
   /* ---------------- مولّد التمارين ---------------- */
 
   var GEN_TYPES = [
-    { id: 'random', label: 'عشوائي — كل الأنواع' },
-    { id: 'network', label: 'عنوان الشبكة (Network)' },
-    { id: 'broadcast', label: 'عنوان البث (Broadcast)' },
-    { id: 'hosts', label: 'عدد الهوستس الصالحة' },
-    { id: 'range', label: 'أول/آخر عنوان صالح' },
-    { id: 'classify', label: 'تصنيف: شبكة / بث / هوست' },
-    { id: 'maskHosts', label: 'الماسك من عدد الهوستس' },
-    { id: 'block', label: 'Block Size' },
-    { id: 'sameNet', label: 'نفس الشبكة أم لا؟' }
+    { id: 'random', ar: 'عشوائي — كل الأنواع', de: 'Zufällig – alle Typen' },
+    { id: 'network', ar: 'عنوان الشبكة (Network)', de: 'Netzwerkadresse (Network)' },
+    { id: 'broadcast', ar: 'عنوان البث (Broadcast)', de: 'Broadcast-Adresse (Broadcast)' },
+    { id: 'hosts', ar: 'عدد الهوستس الصالحة', de: 'Anzahl nutzbarer Hosts' },
+    { id: 'range', ar: 'أول/آخر عنوان صالح', de: 'Erste/letzte nutzbare Adresse' },
+    { id: 'classify', ar: 'تصنيف: شبكة / بث / هوست', de: 'Klassifizierung: Netzwerk / Broadcast / Host' },
+    { id: 'maskHosts', ar: 'الماسك من عدد الهوستس', de: 'Subnetzmaske aus Host-Anzahl' },
+    { id: 'block', ar: 'Block Size', de: 'Blockgröße (Block Size)' },
+    { id: 'sameNet', ar: 'نفس الشبكة أم لا؟', de: 'Gleiches Netz oder nicht?' }
   ];
+
+  function genTypeLabel(t) { return lang === 'de' ? t.de : t.ar; }
 
   var genState = { item: null, checked: false, ok: false, streak: 0, total: 0, correct: 0, type: 'random' };
 
@@ -870,36 +1030,39 @@
 
     if (type === 'network') {
       return {
-        kind: 'input', q: 'ما عنوان الشبكة (Network Address) للعنوان ' + ip + '/' + p + ' ؟',
+        kind: 'input', q: L('ما عنوان الشبكة (Network Address) للعنوان ' + ip + '/' + p + ' ؟', 'Was ist die Netzwerkadresse (Network Address) für ' + ip + '/' + p + '?'),
         answer: int2ip(net), accept: [int2ip(net)],
         steps: [
-          'الماسك = /' + p + ' → البلوك في الأوكتيت ' + blockOctet(p) + ' = ' + blockSize(p),
-          'نطبّق IP AND Mask',
-          'النتيجة = ' + int2ip(net)
+          L('الماسك = /' + p + ' → البلوك في الأوكتيت ' + blockOctet(p) + ' = ' + blockSize(p), 'Maske = /' + p + ' → Blockgröße im Octet ' + blockOctet(p) + ' = ' + blockSize(p)),
+          L('نطبّق IP AND Mask', 'IP AND Maske anwenden'),
+          L('النتيجة = ' + int2ip(net), 'Ergebnis = ' + int2ip(net))
         ],
-        explain: 'Network = IP AND Mask = ' + int2ip(net)
+        explain: L('Network = IP AND Mask = ' + int2ip(net), 'Netzwerkadresse = IP AND Maske = ' + int2ip(net))
       };
     }
 
     if (type === 'broadcast') {
       var totalAddrs = Math.pow(2, 32 - p);
       return {
-        kind: 'input', q: 'ما عنوان البث (Broadcast) للشبكة ' + int2ip(net) + '/' + p + ' ؟',
+        kind: 'input', q: L('ما عنوان البث (Broadcast) للشبكة ' + int2ip(net) + '/' + p + ' ؟', 'Was ist die Broadcast-Adresse für das Netz ' + int2ip(net) + '/' + p + '?'),
         answer: int2ip(bc), accept: [int2ip(bc)],
         steps: [
-          'عدد عناوين الشبكة = 2^' + (32 - p) + ' = ' + totalAddrs,
-          'Broadcast = Network + ' + totalAddrs + ' − 1',
+          L('عدد عناوين الشبكة = 2^' + (32 - p) + ' = ' + totalAddrs, 'Anzahl Adressen im Netz = 2^' + (32 - p) + ' = ' + totalAddrs),
+          L('Broadcast = Network + ' + totalAddrs + ' − 1', 'Broadcast-Adresse = Netzwerkadresse + ' + totalAddrs + ' − 1'),
           int2ip(net) + ' + ' + totalAddrs + ' − 1 = ' + int2ip(bc)
         ],
-        explain: 'آخر عنوان في الشبكة = ' + int2ip(bc)
+        explain: L('آخر عنوان في الشبكة = ' + int2ip(bc), 'Letzte Adresse im Netz = ' + int2ip(bc))
       };
     }
 
     if (type === 'hosts') {
       return {
-        kind: 'input', q: 'كم عدد الهوستس الصالحة في شبكة /' + p + ' ؟',
+        kind: 'input', q: L('كم عدد الهوستس الصالحة في شبكة /' + p + ' ؟', 'Wie viele nutzbare Hosts gibt es im Netz /' + p + '?'),
         answer: String(usableHosts(p)), accept: [String(usableHosts(p))],
-        steps: ['عدد بتات الهوست = 32 − ' + p + ' = ' + (32 - p), '2^' + (32 - p) + ' − 2 = ' + usableHosts(p)],
+        steps: [
+          L('عدد بتات الهوست = 32 − ' + p + ' = ' + (32 - p), 'Host-Bits = 32 − ' + p + ' = ' + (32 - p)),
+          '2^' + (32 - p) + ' − 2 = ' + usableHosts(p)
+        ],
         explain: '2^h − 2 = ' + usableHosts(p)
       };
     }
@@ -911,34 +1074,42 @@
       return {
         kind: 'input',
         q: askFirst
-          ? 'ما أول عنوان صالح (First Usable) في ' + int2ip(net) + '/' + p + ' ؟'
-          : 'ما آخر عنوان صالح (Last Usable) في ' + int2ip(net) + '/' + p + ' ؟',
+          ? L('ما أول عنوان صالح (First Usable) في ' + int2ip(net) + '/' + p + ' ؟', 'Was ist die erste nutzbare Adresse (First Usable) in ' + int2ip(net) + '/' + p + '?')
+          : L('ما آخر عنوان صالح (Last Usable) في ' + int2ip(net) + '/' + p + ' ؟', 'Was ist die letzte nutzbare Adresse (Last Usable) in ' + int2ip(net) + '/' + p + '?'),
         answer: askFirst ? first : last,
         accept: [askFirst ? first : last],
         steps: [
-          'Network = ' + int2ip(net) + ' · Broadcast = ' + int2ip(bc),
-          askFirst ? 'أول صالح = Network + 1 = ' + first : 'آخر صالح = Broadcast − 1 = ' + last
+          L('Network = ' + int2ip(net) + ' · Broadcast = ' + int2ip(bc), 'Netzwerkadresse = ' + int2ip(net) + ' · Broadcast-Adresse = ' + int2ip(bc)),
+          askFirst
+            ? L('أول صالح = Network + 1 = ' + first, 'Erste nutzbare = Netzwerkadresse + 1 = ' + first)
+            : L('آخر صالح = Broadcast − 1 = ' + last, 'Letzte nutzbare = Broadcast-Adresse − 1 = ' + last)
         ],
-        explain: askFirst ? 'أول عنوان بعد الشبكة.' : 'آخر عنوان قبل البث.'
+        explain: askFirst
+          ? L('أول عنوان بعد الشبكة.', 'Erste Adresse nach der Netzwerkadresse.')
+          : L('آخر عنوان قبل البث.', 'Letzte Adresse vor der Broadcast-Adresse.')
       };
     }
 
     if (type === 'classify') {
       var mode = randInt(0, 2);
       var target = mode === 0 ? net : (mode === 1 ? bc : (net + randInt(1, Math.max(1, (bc - net) - 1))) >>> 0);
-      var opts = ['عنوان شبكة (Network)', 'عنوان بث (Broadcast)', 'هوست صالح (Host)'];
+      var opts = L(
+        ['عنوان شبكة (Network)', 'عنوان بث (Broadcast)', 'هوست صالح (Host)'],
+        ['Netzwerkadresse (Network)', 'Broadcast-Adresse (Broadcast)', 'Nutzbarer Host (Host)']
+      );
       return {
         kind: 'mcq',
-        q: 'صنّف العنوان ' + int2ip(target) + '/' + p + ' :',
+        q: L('صنّف العنوان ' + int2ip(target) + '/' + p + ' :', 'Klassifiziere die Adresse ' + int2ip(target) + '/' + p + ':'),
         options: opts,
         answerIndex: mode,
         answer: opts[mode],
         steps: [
-          'Network = ' + int2ip(net),
-          'Broadcast = ' + int2ip(bc),
-          'العنوان ' + int2ip(target) + (mode === 0 ? ' = Network' : mode === 1 ? ' = Broadcast' : ' بينهما = Host')
+          L('Network = ' + int2ip(net), 'Netzwerkadresse = ' + int2ip(net)),
+          L('Broadcast = ' + int2ip(bc), 'Broadcast-Adresse = ' + int2ip(bc)),
+          L('العنوان ' + int2ip(target) + (mode === 0 ? ' = Network' : mode === 1 ? ' = Broadcast' : ' بينهما = Host'),
+            'Die Adresse ' + int2ip(target) + (mode === 0 ? ' = Netzwerkadresse' : mode === 1 ? ' = Broadcast-Adresse' : ' liegt dazwischen = Host'))
         ],
-        explain: 'المقارنة مع حدود الشبكة تحدد النوع.'
+        explain: L('المقارنة مع حدود الشبكة تحدد النوع.', 'Der Vergleich mit den Netzgrenzen bestimmt den Typ.')
       };
     }
 
@@ -946,27 +1117,27 @@
       var need = pick([2, 6, 14, 25, 30, 50, 62, 100, 126, 200, 254, 500, 1000]);
       var np = maskFromHosts(need);
       return {
-        kind: 'input', q: 'تحتاج ' + need + ' هوست صالح في شبكة فرعية. ما الماسك المناسب (/n) ؟',
+        kind: 'input', q: L('تحتاج ' + need + ' هوست صالح في شبكة فرعية. ما الماسك المناسب (/n) ؟', 'Du brauchst ' + need + ' nutzbare Hosts in einem Subnetz. Welche Subnetzmaske passt (/n)?'),
         answer: '/' + np, accept: ['/' + np, String(np)],
         steps: [
-          'نبحث عن أصغر 2^h − 2 ≥ ' + need,
-          'h = ' + (32 - np) + ' → ' + usableHosts(np) + ' هوست',
-          'الماسك = /' + np
+          L('نبحث عن أصغر 2^h − 2 ≥ ' + need, 'Gesucht: kleinste 2^h − 2 ≥ ' + need),
+          L('h = ' + (32 - np) + ' → ' + usableHosts(np) + ' هوست', 'h = ' + (32 - np) + ' → ' + usableHosts(np) + ' Hosts'),
+          L('الماسك = /' + np, 'Subnetzmaske = /' + np)
         ],
-        explain: 'أصغر ماسك يكفي: /' + np + ' (' + usableHosts(np) + ' هوست)'
+        explain: L('أصغر ماسك يكفي: /' + np + ' (' + usableHosts(np) + ' هوست)', 'Kleinste ausreichende Maske: /' + np + ' (' + usableHosts(np) + ' Hosts)')
       };
     }
 
     if (type === 'block') {
       var bp = pick([25, 26, 27, 28, 29, 30]);
       return {
-        kind: 'input', q: 'ما Block Size للماسك /' + bp + ' ؟',
+        kind: 'input', q: L('ما Block Size للماسك /' + bp + ' ؟', 'Wie groß ist die Blockgröße (Block Size) für die Maske /' + bp + '?'),
         answer: String(blockSize(bp)), accept: [String(blockSize(bp))],
         steps: [
-          'قيمة الأوكتيت الأخير في الماسك = ' + maskOctetAt(bp),
-          'block = 256 − ' + maskOctetAt(bp) + ' = ' + blockSize(bp)
+          L('قيمة الأوكتيت الأخير في الماسك = ' + maskOctetAt(bp), 'Wert des letzten Octets der Maske = ' + maskOctetAt(bp)),
+          L('block = 256 − ' + maskOctetAt(bp) + ' = ' + blockSize(bp), 'Blockgröße = 256 − ' + maskOctetAt(bp) + ' = ' + blockSize(bp))
         ],
-        explain: 'Block Size = 256 − قيمة الأوكتيت في الماسك.'
+        explain: L('Block Size = 256 − قيمة الأوكتيت في الماسك.', 'Blockgröße = 256 − Wert des Masken-Octets.')
       };
     }
 
@@ -987,18 +1158,22 @@
     }
     var bn = (ip2int(b) & m2) >>> 0;
     var isSame = an === bn;
+    var sameOpts = L(
+      ['نعم — نفس الشبكة', 'لا — شبكتان مختلفتان'],
+      ['Ja – im selben Netz', 'Nein – verschiedene Netze']
+    );
     return {
       kind: 'mcq',
-      q: 'هل ' + a + '/' + p2 + ' و ' + b + '/' + p2 + ' في نفس الشبكة ؟',
-      options: ['نعم — نفس الشبكة', 'لا — شبكتان مختلفتان'],
+      q: L('هل ' + a + '/' + p2 + ' و ' + b + '/' + p2 + ' في نفس الشبكة ؟', 'Sind ' + a + '/' + p2 + ' und ' + b + '/' + p2 + ' im selben Netz?'),
+      options: sameOpts,
       answerIndex: isSame ? 0 : 1,
-      answer: isSame ? 'نعم' : 'لا',
+      answer: sameOpts[isSame ? 0 : 1],
       steps: [
         a + ' → ' + int2ip(an) + '/' + p2,
         b + ' → ' + int2ip(bn) + '/' + p2,
-        isSame ? 'متساويتان ✅' : 'مختلفتان ❌'
+        isSame ? L('متساويتان ✅', 'Gleich ✅') : L('مختلفتان ❌', 'Verschieden ❌')
       ],
-      explain: isSame ? 'نفس عنوان الشبكة.' : 'عنوانا الشبكة مختلفان.'
+      explain: isSame ? L('نفس عنوان الشبكة.', 'Gleiche Netzwerkadresse.') : L('عنوانا الشبكة مختلفان.', 'Die Netzwerkadressen sind verschieden.')
     };
   }
 
@@ -1041,16 +1216,16 @@
       }).join('') + '</div>';
     } else {
       body = '<div class="input-row">' +
-        '<input type="text" id="genInput" placeholder="اكتب الجواب…" autocomplete="off" spellcheck="false" dir="ltr"' + (genState.checked ? ' disabled' : '') + '>' +
-        (!genState.checked ? '<button type="button" class="btn btn-primary" id="genCheck">تحقّق</button>' : '') +
+        '<input type="text" id="genInput" placeholder="' + esc(L('اكتب الجواب…', 'Antwort eingeben…')) + '" autocomplete="off" spellcheck="false" dir="ltr"' + (genState.checked ? ' disabled' : '') + '>' +
+        (!genState.checked ? '<button type="button" class="btn btn-primary" id="genCheck">' + L('تحقّق', 'Prüfen') + '</button>' : '') +
         '</div>';
     }
 
     var sol = '';
     if (genState.checked) {
       sol = '<div class="solution">' +
-        '<b>' + (genState.ok ? '✓ صحيح' : '✕ خطأ') + '</b>' +
-        (!genState.ok ? ' — الصحيح: <code>' + esc(it.answer) + '</code>' : '') +
+        '<b>' + (genState.ok ? L('✓ صحيح', '✓ Richtig') : L('✕ خطأ', '✕ Falsch')) + '</b>' +
+        (!genState.ok ? L(' — الصحيح: ', ' – Richtig: ') + '<code>' + esc(it.answer) + '</code>' : '') +
         '<ol>' + it.steps.map(function (s) { return '<li>' + md(s) + '</li>'; }).join('') + '</ol>' +
         '<div class="res">' + esc(it.explain) + '</div>' +
         '</div>';
@@ -1061,10 +1236,10 @@
       '<div class="drill-q">' + md(it.q) + '</div>' +
       body + sol +
       '<div class="drill-foot">' +
-      '<span class="hint">' + (it.kind === 'mcq' ? 'اختر جوابًا' : 'Enter للتحقق') + '</span>' +
+      '<span class="hint">' + (it.kind === 'mcq' ? L('اختر جوابًا', 'Antwort auswählen') : L('Enter للتحقق', 'Enter zum Prüfen')) + '</span>' +
       '<div style="display:flex;gap:8px">' +
-      (genState.checked ? '<button type="button" class="btn btn-primary" id="genNew">تمرين جديد</button>' : '') +
-      '<button type="button" class="btn btn-ghost" id="genSkip">تخطّي</button>' +
+      (genState.checked ? '<button type="button" class="btn btn-primary" id="genNew">' + L('تمرين جديد', 'Neue Übung') + '</button>' : '') +
+      '<button type="button" class="btn btn-ghost" id="genSkip">' + L('تخطّي', 'Überspringen') + '</button>' +
       '</div>' +
       '</div>' +
       '</div>';
@@ -1089,16 +1264,16 @@
   function viewGenerator() {
     return '' +
       '<div class="page-head">' +
-      '<h1>مولّد تمارين عشوائي</h1>' +
-      '<p>تمارين لا نهائية على الحساب — كل جواب يُشرح خطوة بخطوة.</p>' +
+      '<h1>' + L('مولّد تمارين عشوائي', 'Zufälliger Übungsgenerator') + '</h1>' +
+      '<p>' + L('تمارين لا نهائية على الحساب — كل جواب يُشرح خطوة بخطوة.', 'Unbegrenzte Rechenübungen – jede Antwort wird Schritt für Schritt erklärt.') + '</p>' +
       '</div>' +
       '<div class="gen-bar" style="margin-bottom:14px">' +
-      '<select id="genType" aria-label="نوع التمرين">' +
-      GEN_TYPES.map(function (t) { return '<option value="' + t.id + '"' + (genState.type === t.id ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') +
+      '<select id="genType" aria-label="' + esc(L('نوع التمرين', 'Übungstyp')) + '">' +
+      GEN_TYPES.map(function (t) { return '<option value="' + t.id + '"' + (genState.type === t.id ? ' selected' : '') + '>' + esc(genTypeLabel(t)) + '</option>'; }).join('') +
       '</select>' +
       '<div class="gen-stats">' +
-      '<span>السلسلة: <b id="genStreak">' + genState.streak + '</b></span>' +
-      '<span>صحيح: <b id="genCorrect">' + genState.correct + '</b> / ' + genState.total + '</span>' +
+      '<span>' + L('السلسلة: ', 'Serie: ') + '<b id="genStreak">' + genState.streak + '</b></span>' +
+      '<span>' + L('صحيح: ', 'Richtig: ') + '<b id="genCorrect">' + genState.correct + '</b> / ' + genState.total + '</span>' +
       '</div>' +
       '</div>' +
       '<div id="genBox"></div>';
@@ -1108,34 +1283,36 @@
 
   function viewNotebook() {
     if (!state.notebook.length) {
-      return '<div class="page-head"><h1>دفتر الأخطاء</h1><p>كل سؤال تخطئ فيه يُحفظ هنا للمراجعة.</p></div>' +
-        '<div class="empty"><span class="big">📕</span>لا توجد أخطاء بعد — هذا خبر جيد.<br>' +
-        '<div class="cta-row" style="justify-content:center"><a class="btn btn-primary" href="#/lesson/' + (nextIncompleteId() || '0.1') + '">ابدأ التعلّم</a></div></div>';
+      return '<div class="page-head"><h1>' + L('دفتر الأخطاء', 'Fehlerheft') + '</h1><p>' + L('كل سؤال تخطئ فيه يُحفظ هنا للمراجعة.', 'Jede falsch beantwortete Frage wird hier zur Wiederholung gespeichert.') + '</p></div>' +
+        '<div class="empty"><span class="big">📕</span>' + L('لا توجد أخطاء بعد — هذا خبر جيد.', 'Noch keine Fehler – gute Nachricht.') + '<br>' +
+        '<div class="cta-row" style="justify-content:center"><a class="btn btn-primary" href="#/lesson/' + (nextIncompleteId() || '0.1') + '">' + L('ابدأ التعلّم', 'Lernen starten') + '</a></div></div>';
     }
 
+    var n = state.notebook.length;
     return '' +
-      '<div class="page-head"><h1>دفتر الأخطاء</h1><p>' + state.notebook.length + ' سؤالًا بحاجة لمراجعة — أعد قراءة الشرح ثم جرّب تمرينًا مشابهًا.</p></div>' +
+      '<div class="page-head"><h1>' + L('دفتر الأخطاء', 'Fehlerheft') + '</h1><p>' + L(n + ' سؤالًا بحاجة لمراجعة — أعد قراءة الشرح ثم جرّب تمرينًا مشابهًا.',
+        (n === 1 ? '1 Frage' : n + ' Fragen') + ' zur Wiederholung – lies die Erklärung erneut und versuche dann eine ähnliche Übung.') + '</p></div>' +
       '<div class="cta-row" style="margin-bottom:16px">' +
-      '<a class="btn btn-primary btn-sm" href="#/generator">تمرين عشوائي</a>' +
-      '<button type="button" class="btn btn-sm btn-danger" id="nbClear">مسح الدفتر</button>' +
+      '<a class="btn btn-primary btn-sm" href="#/generator">' + L('تمرين عشوائي', 'Zufällige Übung') + '</a>' +
+      '<button type="button" class="btn btn-sm btn-danger" id="nbClear">' + L('مسح الدفتر', 'Heft leeren') + '</button>' +
       '</div>' +
       '<div class="nb-list">' +
       state.notebook.map(function (e, i) {
         var f = findLesson(e.lessonId);
-        var title = f ? ('الوحدة ' + f.unit.unit + ' · ' + f.lesson.title) : e.lessonId;
+        var title = f ? (L('الوحدة ', 'Einheit ') + f.unit.unit + ' · ' + f.lesson.title) : e.lessonId;
         return '<div class="nb-item">' +
           '<div class="nb-top">' +
-          '<span class="chip">' + esc(title) + '</span>' +
-          (e.count > 1 ? '<span class="chip accent">تكرّر ' + e.count + '×</span>' : '') +
+          '<span class="chip"><bdi dir="auto">' + esc(title) + '</bdi></span>' +
+          (e.count > 1 ? '<span class="chip accent">' + L('تكرّر ' + e.count + '×', e.count + '× wiederholt') + '</span>' : '') +
           '<span class="nb-actions">' +
-          (f ? '<a class="btn btn-sm btn-ghost" href="#/lesson/' + e.lessonId + '">الدرس</a>' : '') +
-          '<button type="button" class="btn btn-sm btn-ghost" data-nb-del="' + i + '">حذف</button>' +
+          (f ? '<a class="btn btn-sm btn-ghost" href="#/lesson/' + e.lessonId + '">' + L('الدرس', 'Lektion') + '</a>' : '') +
+          '<button type="button" class="btn btn-sm btn-ghost" data-nb-del="' + i + '">' + L('حذف', 'Löschen') + '</button>' +
           '</span>' +
           '</div>' +
-          '<div class="nb-q">' + md(e.q) + '</div>' +
-          '<div class="nb-a"><span class="yours">جوابك: ' + esc(e.your) + '</span>' +
-          '<span class="right">الصحيح: ' + esc(e.correct) + '</span></div>' +
-          (e.explain ? '<div class="nb-ex">' + md(e.explain) + '</div>' : '') +
+          '<div class="nb-q" dir="auto">' + md(e.q) + '</div>' +
+          '<div class="nb-a"><span class="yours">' + L('جوابك: ', 'Deine Antwort: ') + '<bdi dir="auto">' + esc(e.your) + '</bdi></span>' +
+          '<span class="right">' + L('الصحيح: ', 'Richtig: ') + '<bdi dir="auto">' + esc(e.correct) + '</bdi></span></div>' +
+          (e.explain ? '<div class="nb-ex" dir="auto">' + md(e.explain) + '</div>' : '') +
           '</div>';
       }).join('') +
       '</div>';
@@ -1150,11 +1327,14 @@
       ? Math.round(state.progress.drillsCorrect / state.progress.drillsTotal * 100)
       : 0;
 
+    var weekdays = lang === 'de'
+      ? ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+      : ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
     var days = [];
     for (var i = 6; i >= 0; i--) {
       var d = new Date();
       d.setDate(d.getDate() - i);
-      days.push({ key: dayKey(d), label: ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'][d.getDay()], sec: state.stats.days[dayKey(d)] || 0 });
+      days.push({ key: dayKey(d), label: weekdays[d.getDay()], sec: state.stats.days[dayKey(d)] || 0 });
     }
     var maxSec = Math.max.apply(null, days.map(function (x) { return x.sec; }).concat([1]));
 
@@ -1162,23 +1342,24 @@
       var dn = u.lessons.filter(function (l) { return isDone(l.id); }).length;
       var p = u.lessons.length ? Math.round(dn / u.lessons.length * 100) : 0;
       return '<div class="unit-bar">' +
-        '<span>الوحدة ' + u.unit + ' — ' + esc(u.title) + '</span>' +
+        '<span>' + L('الوحدة ', 'Einheit ') + u.unit + ' — ' + esc(unitTitle(u)) + '</span>' +
         '<span class="bar"><i style="width:' + p + '%"></i></span>' +
         '<span class="n">' + dn + '/' + u.lessons.length + '</span>' +
         '</div>';
     }).join('');
 
+    var nbCount = state.notebook.length;
     return '' +
-      '<div class="page-head"><h1>الإحصائيات</h1><p>قياس التقدّم يحافظ على الاستمرارية.</p></div>' +
+      '<div class="page-head"><h1>' + L('الإحصائيات', 'Statistiken') + '</h1><p>' + L('قياس التقدّم يحافظ على الاستمرارية.', 'Fortschritt sichtbar zu machen hält die Motivation aufrecht.') + '</p></div>' +
       '<div class="stat-grid">' +
-      '<div class="stat"><div class="k">التقدّم الكلي</div><div class="v">' + pct + '%<small> · ' + done + '/' + TOTAL + '</small></div></div>' +
-      '<div class="stat"><div class="k">وقت الدراسة</div><div class="v">' + fmtDur(state.stats.seconds) + '</div></div>' +
-      '<div class="stat"><div class="k">دقة التمارين</div><div class="v">' + acc + '%<small> · ' + state.progress.drillsCorrect + '/' + state.progress.drillsTotal + '</small></div></div>' +
-      '<div class="stat"><div class="k">جلسات المؤقّت</div><div class="v">' + state.stats.sessions + '</div></div>' +
+      '<div class="stat"><div class="k">' + L('التقدّم الكلي', 'Gesamtfortschritt') + '</div><div class="v">' + pct + '%<small> · ' + done + '/' + TOTAL + '</small></div></div>' +
+      '<div class="stat"><div class="k">' + L('وقت الدراسة', 'Lernzeit') + '</div><div class="v">' + fmtDur(state.stats.seconds) + '</div></div>' +
+      '<div class="stat"><div class="k">' + L('دقة التمارين', 'Übungsgenauigkeit') + '</div><div class="v">' + acc + '%<small> · ' + state.progress.drillsCorrect + '/' + state.progress.drillsTotal + '</small></div></div>' +
+      '<div class="stat"><div class="k">' + L('جلسات المؤقّت', 'Timer-Sitzungen') + '</div><div class="v">' + state.stats.sessions + '</div></div>' +
       '</div>' +
 
       '<div class="card">' +
-      '<h2><span class="ico">📊</span> آخر 7 أيام (بالدقائق)</h2>' +
+      '<h2><span class="ico">📊</span> ' + L('آخر 7 أيام (بالدقائق)', 'Letzte 7 Tage (in Minuten)') + '</h2>' +
       '<div class="chart">' +
       days.map(function (x) {
         var h = Math.max(3, Math.round(x.sec / maxSec * 100));
@@ -1192,14 +1373,16 @@
       '</div>' +
 
       '<div class="card">' +
-      '<h2><span class="ico">🗂️</span> التقدّم حسب الوحدة</h2>' +
+      '<h2><span class="ico">🗂️</span> ' + L('التقدّم حسب الوحدة', 'Fortschritt nach Einheit') + '</h2>' +
       '<div class="unit-bars">' + unitBars + '</div>' +
       '</div>' +
 
       '<div class="card">' +
-      '<h2><span class="ico">📕</span> المراجعة</h2>' +
-      '<p style="margin:0;color:var(--muted);font-size:14px">لديك <b style="color:var(--text)">' + state.notebook.length + '</b> سؤالًا في دفتر الأخطاء. ' +
-      '<a href="#/notebook" style="color:var(--accent)">راجعها الآن ←</a></p>' +
+      '<h2><span class="ico">📕</span> ' + L('المراجعة', 'Wiederholung') + '</h2>' +
+      '<p style="margin:0;color:var(--muted);font-size:14px">' + (lang === 'de'
+        ? 'Du hast <b style="color:var(--text)">' + nbCount + '</b> ' + (nbCount === 1 ? 'Frage' : 'Fragen') + ' im Fehlerheft. '
+        : 'لديك <b style="color:var(--text)">' + nbCount + '</b> سؤالًا في دفتر الأخطاء. ') +
+      '<a href="#/notebook" style="color:var(--accent)">' + L('راجعها الآن ←', 'Jetzt wiederholen →') + '</a></p>' +
       '</div>';
   }
 
@@ -1207,74 +1390,76 @@
 
   function viewSettings() {
     return '' +
-      '<div class="page-head"><h1>الإعدادات</h1><p>كل شيء محفوظ محليًا في متصفحك — لا حساب ولا إنترنت.</p></div>' +
+      '<div class="page-head"><h1>' + L('الإعدادات', 'Einstellungen') + '</h1><p>' + L('كل شيء محفوظ محليًا في متصفحك — لا حساب ولا إنترنت.', 'Alles wird lokal in deinem Browser gespeichert – kein Konto, kein Internet.') + '</p></div>' +
 
       '<div class="card settings-grid">' +
-      '<h2><span class="ico">⚙️</span> التعلّم والمؤقّت</h2>' +
+      '<h2><span class="ico">⚙️</span> ' + L('التعلّم والمؤقّت', 'Lernen und Timer') + '</h2>' +
 
       '<div class="field">' +
-      '<span class="f-label"><b>مدة مؤقّت الدرس</b><small>المدة الافتراضية لجلسة الدرس (بالدقائق)</small></span>' +
+      '<span class="f-label"><b>' + L('مدة مؤقّت الدرس', 'Dauer des Lerntimers') + '</b><small>' + L('المدة الافتراضية لجلسة الدرس (بالدقائق)', 'Standarddauer einer Lerneinheit (in Minuten)') + '</small></span>' +
       '<input type="number" id="setLessonMinutes" min="5" max="90" step="5" value="' + state.settings.lessonMinutes + '">' +
       '</div>' +
 
       '<div class="field">' +
-      '<span class="f-label"><b>مدة جلسة بومودورو</b><small>جلسة العمل (بالدقائق)</small></span>' +
+      '<span class="f-label"><b>' + L('مدة جلسة بومودورو', 'Dauer einer Pomodoro-Arbeitseinheit') + '</b><small>' + L('جلسة العمل (بالدقائق)', 'Arbeitszeit (in Minuten)') + '</small></span>' +
       '<input type="number" id="setPomoWork" min="5" max="60" step="5" value="' + state.settings.pomodoroWork + '">' +
       '</div>' +
 
       '<div class="field">' +
-      '<span class="f-label"><b>مدة الراحة</b><small>راحة بومودورو (بالدقائق)</small></span>' +
+      '<span class="f-label"><b>' + L('مدة الراحة', 'Dauer der Pause') + '</b><small>' + L('راحة بومودورو (بالدقائق)', 'Pomodoro-Pause (in Minuten)') + '</small></span>' +
       '<input type="number" id="setPomoBreak" min="1" max="30" step="1" value="' + state.settings.pomodoroBreak + '">' +
       '</div>' +
 
       '<div class="field">' +
-      '<span class="f-label"><b>صوت نهاية المؤقّت</b><small>تنبيه صوتي عند انتهاء الوقت</small></span>' +
+      '<span class="f-label"><b>' + L('صوت نهاية المؤقّت', 'Timer-Ton am Ende') + '</b><small>' + L('تنبيه صوتي عند انتهاء الوقت', 'Akustisches Signal bei Ablauf der Zeit') + '</small></span>' +
       '<input type="checkbox" id="setSound"' + (state.settings.sound ? ' checked' : '') + '>' +
       '</div>' +
 
       '<div class="field">' +
-      '<span class="f-label"><b>المظهر</b><small>داكن أو فاتح</small></span>' +
+      '<span class="f-label"><b>' + L('المظهر', 'Darstellung') + '</b><small>' + L('داكن أو فاتح', 'Dunkel oder hell') + '</small></span>' +
       '<select id="setTheme">' +
-      '<option value="dark"' + (state.theme === 'dark' ? ' selected' : '') + '>داكن</option>' +
-      '<option value="light"' + (state.theme === 'light' ? ' selected' : '') + '>فاتح</option>' +
+      '<option value="dark"' + (state.theme === 'dark' ? ' selected' : '') + '>' + L('داكن', 'Dunkel') + '</option>' +
+      '<option value="light"' + (state.theme === 'light' ? ' selected' : '') + '>' + L('فاتح', 'Hell') + '</option>' +
       '</select>' +
       '</div>' +
       '</div>' +
 
       '<div class="card settings-grid">' +
-      '<h2><span class="ico">💾</span> البيانات</h2>' +
+      '<h2><span class="ico">💾</span> ' + L('البيانات', 'Daten') + '</h2>' +
       '<div class="field">' +
-      '<span class="f-label"><b>تصدير التقدّم</b><small>ملف JSON يحتوي كل شيء (احتياط أو نقل لجهاز آخر)</small></span>' +
-      '<button type="button" class="btn btn-sm" id="btnExport">تصدير</button>' +
+      '<span class="f-label"><b>' + L('تصدير التقدّم', 'Fortschritt exportieren') + '</b><small>' + L('ملف JSON يحتوي كل شيء (احتياط أو نقل لجهاز آخر)', 'JSON-Datei mit allen Daten (Sicherung oder Umzug auf ein anderes Gerät)') + '</small></span>' +
+      '<button type="button" class="btn btn-sm" id="btnExport">' + L('تصدير', 'Exportieren') + '</button>' +
       '</div>' +
       '<div class="field">' +
-      '<span class="f-label"><b>استيراد التقدّم</b><small>يستبدل البيانات الحالية بالملف المختار</small></span>' +
+      '<span class="f-label"><b>' + L('استيراد التقدّم', 'Fortschritt importieren') + '</b><small>' + L('يستبدل البيانات الحالية بالملف المختار', 'Ersetzt die aktuellen Daten durch die gewählte Datei') + '</small></span>' +
       '<span><input type="file" id="fileImport" accept=".json,application/json" hidden>' +
-      '<button type="button" class="btn btn-sm" id="btnImport">اختيار ملف</button></span>' +
+      '<button type="button" class="btn btn-sm" id="btnImport">' + L('اختيار ملف', 'Datei wählen') + '</button></span>' +
       '</div>' +
       '</div>' +
 
       '<div class="card settings-grid danger-zone">' +
-      '<h2><span class="ico">⚠️</span> منطقة الخطر</h2>' +
+      '<h2><span class="ico">⚠️</span> ' + L('منطقة الخطر', 'Gefahrenbereich') + '</h2>' +
       '<div class="field">' +
-      '<span class="f-label"><b>تصفير كل التقدّم</b><small>يحذف الدروس المكتملة، الإحصائيات، ودفتر الأخطاء</small></span>' +
-      '<button type="button" class="btn btn-sm btn-danger" id="btnReset">تصفير</button>' +
+      '<span class="f-label"><b>' + L('تصفير كل التقدّم', 'Gesamten Fortschritt zurücksetzen') + '</b><small>' + L('يحذف الدروس المكتملة، الإحصائيات، ودفتر الأخطاء', 'Löscht abgeschlossene Lektionen, Statistiken und das Fehlerheft') + '</small></span>' +
+      '<button type="button" class="btn btn-sm btn-danger" id="btnReset">' + L('تصفير', 'Zurücksetzen') + '</button>' +
       '</div>' +
       '</div>' +
 
       '<div class="card">' +
-      '<h2><span class="ico">ℹ️</span> عن التطبيق</h2>' +
+      '<h2><span class="ico">ℹ️</span> ' + L('عن التطبيق', 'Über die App') + '</h2>' +
       '<p style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.9">' +
-      esc(APP_NAME.ar) + ' — أكاديمية IPv4 · نسخة 1.0<br>' +
-      UNITS.length + ' وحدات · ' + TOTAL + ' درسًا · يعمل بلا سيرفر.<br>' +
-      'المحتوى يغطي IPv4 فقط: OSI/TCP-IP، التقسيم، VLSM، العناوين الخاصة — بلا VLAN أو توجيه أو IPv6 (حاليًا).' +
+      esc(APP_NAME.ar) + L(' — أكاديمية IPv4 · نسخة 1.0', ' – IPv4-Akademie · Version 1.0') + '<br>' +
+      UNITS.length + L(' وحدات · ', ' Einheiten · ') + TOTAL + L(' درسًا · يعمل بلا سيرفر.', ' Lektionen · läuft ohne Server.') + '<br>' +
+      L('المحتوى يغطي IPv4 فقط: OSI/TCP-IP، التقسيم، VLSM، العناوين الخاصة — بلا VLAN أو توجيه أو IPv6 (حاليًا).',
+        'Der Inhalt behandelt ausschließlich IPv4: OSI/TCP-IP, Subnetting, VLSM, private Adressen – derzeit ohne VLAN, Routing oder IPv6.') +
+      (lang === 'de' ? '<br>Deutsch: Oberfläche und Einheit 0 vollständig übersetzt; die Einheiten 1–9 sind in Arbeit.' : '') +
       '</p>' +
       '<div class="about-brand">' +
-      (BRAND.logo ? '<div class="about-logo"><img src="' + esc(BRAND.logo) + '" alt="' + esc(label(BRAND.institute) || 'شعار المعهد') + '" onerror="this.parentNode.remove()"></div>' : '') +
-      '<div><span class="k">المادة</span><b>' + esc(SUBJECT.ar) + '</b> <span dir="ltr" class="fr">(' + esc(SUBJECT.fr) + ')</span></div>' +
-      (BRAND.student ? '<div><span class="k">من إعداد</span><b>' + esc(label(BRAND.student)) + '</b></div>' : '') +
-      (BRAND.institute ? '<div><span class="k">المعهد</span><b>' + esc(label(BRAND.institute)) + '</b></div>' : '') +
-      (BRAND.year ? '<div><span class="k">السنة</span><b><bdi dir="ltr">' + esc(BRAND.year) + '</bdi></b></div>' : '') +
+      (BRAND.logo ? '<div class="about-logo"><img src="' + esc(BRAND.logo) + '" alt="' + esc(brandValue(BRAND.institute) || L('شعار المعهد', 'Logo des Instituts')) + '" onerror="this.parentNode.remove()"></div>' : '') +
+      '<div><span class="k">' + L('المادة', 'Fach') + '</span><b>' + esc(subjectName()) + '</b> <span dir="ltr" class="fr">(' + esc(SUBJECT.fr) + ')</span></div>' +
+      (BRAND.student ? '<div><span class="k">' + L('من إعداد', 'Erstellt von') + '</span><b>' + esc(brandValue(BRAND.student)) + '</b></div>' : '') +
+      (BRAND.institute ? '<div><span class="k">' + L('المعهد', 'Institut') + '</span><b>' + esc(brandValue(BRAND.institute)) + '</b></div>' : '') +
+      (BRAND.year ? '<div><span class="k">' + L('السنة', 'Jahr') + '</span><b><bdi dir="ltr">' + esc(BRAND.year) + '</bdi></b></div>' : '') +
       '</div>' +
       '</div>';
   }
@@ -1289,19 +1474,19 @@
         Timer.st.total = v * 60;
         Timer.st.remaining = v * 60;
       }
-      save(); Timer.paint(); toast('تم الحفظ');
+      save(); Timer.paint(); toast(L('تم الحفظ', 'Gespeichert'));
     });
 
     var pw = $('#setPomoWork');
     if (pw) pw.addEventListener('change', function () {
       var v = clamp(Number(pw.value) || 25, 5, 60);
-      pw.value = v; state.settings.pomodoroWork = v; save(); toast('تم الحفظ');
+      pw.value = v; state.settings.pomodoroWork = v; save(); toast(L('تم الحفظ', 'Gespeichert'));
     });
 
     var pb = $('#setPomoBreak');
     if (pb) pb.addEventListener('change', function () {
       var v = clamp(Number(pb.value) || 5, 1, 30);
-      pb.value = v; state.settings.pomodoroBreak = v; save(); toast('تم الحفظ');
+      pb.value = v; state.settings.pomodoroBreak = v; save(); toast(L('تم الحفظ', 'Gespeichert'));
     });
 
     var snd = $('#setSound');
@@ -1326,8 +1511,8 @@
         document.body.appendChild(a);
         a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-        toast('تم تصدير الملف');
-      } catch (e) { toast('تعذّر التصدير'); }
+        toast(L('تم تصدير الملف', 'Datei exportiert'));
+      } catch (e) { toast(L('تعذّر التصدير', 'Export fehlgeschlagen')); }
     });
 
     var imp = $('#btnImport');
@@ -1343,9 +1528,9 @@
             var data = JSON.parse(String(fr.result));
             if (!data || typeof data !== 'object') throw new Error('bad');
             localStorage.setItem(KEY, JSON.stringify(data));
-            toast('تم الاستيراد — إعادة تحميل…');
+            toast(L('تم الاستيراد — إعادة تحميل…', 'Importiert – Seite wird neu geladen…'));
             setTimeout(function () { location.reload(); }, 600);
-          } catch (e) { toast('ملف غير صالح'); }
+          } catch (e) { toast(L('ملف غير صالح', 'Ungültige Datei')); }
         };
         fr.readAsText(f);
       });
@@ -1353,8 +1538,8 @@
 
     var rs = $('#btnReset');
     if (rs) rs.addEventListener('click', function () {
-      if (!confirm('هل تريد تصفير كل التقدّم؟ لا يمكن التراجع.')) return;
-      if (!confirm('تأكيد أخير: سيُحذف كل شيء بما فيه دفتر الأخطاء والإحصائيات.')) return;
+      if (!confirm(L('هل تريد تصفير كل التقدّم؟ لا يمكن التراجع.', 'Gesamten Fortschritt zurücksetzen? Dies kann nicht rückgängig gemacht werden.'))) return;
+      if (!confirm(L('تأكيد أخير: سيُحذف كل شيء بما فيه دفتر الأخطاء والإحصائيات.', 'Letzte Bestätigung: Alles wird gelöscht, einschließlich Fehlerheft und Statistiken.'))) return;
       try { localStorage.removeItem(KEY); } catch (e) {}
       state = JSON.parse(JSON.stringify(DEFAULT_STATE));
       drillSession = null;
@@ -1364,7 +1549,7 @@
       save();
       render();
       renderNavBadges();
-      toast('تم التصفير');
+      toast(L('تم التصفير', 'Zurückgesetzt'));
     });
   }
 
@@ -1373,18 +1558,30 @@
   function viewTimerPage() {
     var today = state.stats.days[dayKey(new Date())] || 0;
     return '' +
-      '<div class="page-head"><h1>المؤقّت</h1><p>جلسة تركيز واحدة = 15 دقيقة. الهاتف بعيد، والهدف واحد.</p></div>' +
+      '<div class="page-head"><h1>' + L('المؤقّت', 'Timer') + '</h1><p>' + L(
+        'جلسة تركيز واحدة = 15 دقيقة. الهاتف بعيد، والهدف واحد.',
+        'Eine Fokus-Sitzung = ' + state.settings.lessonMinutes + ' Minuten. Das Handy bleibt weg, das Ziel ist klar.'
+      ) + '</p></div>' +
       '<div class="timer-page">' +
       timerPanel(false) +
       '<div class="stat-grid">' +
-      '<div class="stat"><div class="k">جلسات اليوم</div><div class="v">' + Math.floor(today / 60) + '<small> دقيقة</small></div></div>' +
-      '<div class="stat"><div class="k">وقت الدراسة الكلي</div><div class="v">' + fmtDur(state.stats.seconds) + '</div></div>' +
-      '<div class="stat"><div class="k">جلسات مكتملة</div><div class="v">' + state.stats.sessions + '</div></div>' +
+      '<div class="stat"><div class="k">' + L('جلسات اليوم', 'Heutige Sitzungen') + '</div><div class="v">' + Math.floor(today / 60) + '<small>' + L(' دقيقة', ' Minuten') + '</small></div></div>' +
+      '<div class="stat"><div class="k">' + L('وقت الدراسة الكلي', 'Gesamte Lernzeit') + '</div><div class="v">' + fmtDur(state.stats.seconds) + '</div></div>' +
+      '<div class="stat"><div class="k">' + L('جلسات مكتملة', 'Abgeschlossene Sitzungen') + '</div><div class="v">' + state.stats.sessions + '</div></div>' +
       '</div>' +
       '<div class="tips">' +
-      '<div class="tip"><b>لماذا 15 دقيقة؟</b>مدة قصيرة تكسر مقاومة البدء، وطويلة بما يكفي لتعلّم فكرة كاملة.</div>' +
-      '<div class="tip"><b>بومودورو</b>25 دقيقة عمل + 5 راحة. فعّلها من الأزرار أعلاه عند الحاجة لجلسات أطول.</div>' +
-      '<div class="tip"><b>قاعدة واحدة</b>لا تفتح شيئًا آخر أثناء العدّ. إذا انتهى الوقت، انتقل للتمارين فورًا.</div>' +
+      '<div class="tip"><b>' + L('لماذا 15 دقيقة؟', 'Warum 15 Minuten?') + '</b>' + L(
+        'مدة قصيرة تكسر مقاومة البدء، وطويلة بما يكفي لتعلّم فكرة كاملة.',
+        'Kurz genug, um den inneren Widerstand zu überwinden, und lang genug, um eine ganze Idee zu lernen.'
+      ) + '</div>' +
+      '<div class="tip"><b>Pomodoro</b>' + L(
+        '25 دقيقة عمل + 5 راحة. فعّلها من الأزرار أعلاه عند الحاجة لجلسات أطول.',
+        state.settings.pomodoroWork + ' Minuten Arbeit + ' + state.settings.pomodoroBreak + ' Minuten Pause. Aktiviere sie oben bei Bedarf für längere Sitzungen.'
+      ) + '</div>' +
+      '<div class="tip"><b>' + L('قاعدة واحدة', 'Eine Regel') + '</b>' + L(
+        'لا تفتح شيئًا آخر أثناء العدّ. إذا انتهى الوقت، انتقل للتمارين فورًا.',
+        'Öffne während des Countdowns nichts anderes. Wenn die Zeit abgelaufen ist, gehe direkt zu den Übungen.'
+      ) + '</div>' +
       '</div>' +
       '</div>';
   }
@@ -1418,17 +1615,17 @@
           save();
           render();
           renderNavBadges();
-          toast('تم الحذف');
+          toast(L('تم الحذف', 'Gelöscht'));
         });
       });
       var clr = $('#nbClear');
       if (clr) clr.addEventListener('click', function () {
-        if (!confirm('مسح كل دفتر الأخطاء؟')) return;
+        if (!confirm(L('مسح كل دفتر الأخطاء؟', 'Gesamtes Fehlerheft leeren?'))) return;
         state.notebook = [];
         save();
         render();
         renderNavBadges();
-        toast('تم مسح الدفتر');
+        toast(L('تم مسح الدفتر', 'Fehlerheft geleert'));
       });
     }
   }
@@ -1460,17 +1657,17 @@
     if (!el) return;
 
     var bits = [];
-    bits.push('<span>المادة: <b>' + esc(SUBJECT.ar) + '</b> <span class="fr" dir="ltr">(' + esc(SUBJECT.fr) + ')</span></span>');
-    if (BRAND.student) bits.push('<span>من إعداد: <b>' + esc(label(BRAND.student)) + '</b></span>');
-    if (BRAND.institute) bits.push('<span>المعهد: <b>' + esc(label(BRAND.institute)) + '</b></span>');
-    if (BRAND.year) bits.push('<span>السنة: <b><bdi dir="ltr">' + esc(BRAND.year) + '</bdi></b></span>');
+    bits.push('<span>' + L('المادة: ', 'Fach: ') + '<b>' + esc(subjectName()) + '</b> <span class="fr" dir="ltr">(' + esc(SUBJECT.fr) + ')</span></span>');
+    if (BRAND.student) bits.push('<span>' + L('من إعداد: ', 'Erstellt von: ') + '<b>' + esc(brandValue(BRAND.student)) + '</b></span>');
+    if (BRAND.institute) bits.push('<span>' + L('المعهد: ', 'Institut: ') + '<b>' + esc(brandValue(BRAND.institute)) + '</b></span>');
+    if (BRAND.year) bits.push('<span>' + L('السنة: ', 'Jahr: ') + '<b><bdi dir="ltr">' + esc(BRAND.year) + '</bdi></b></span>');
 
     var media = '';
     if (BRAND.logo) {
-      media += '<img class="credit-img logo" src="' + esc(BRAND.logo) + '" alt="شعار ' + esc(label(BRAND.institute) || 'المعهد') + '" onerror="this.remove()">';
+      media += '<img class="credit-img logo" src="' + esc(BRAND.logo) + '" alt="' + L('شعار ', 'Logo: ') + esc(brandValue(BRAND.institute) || L('المعهد', 'Institut')) + '" onerror="this.remove()">';
     }
     if (BRAND.signature) {
-      media += '<img class="credit-img sig" src="' + esc(BRAND.signature) + '" alt="' + esc(label(BRAND.student) || 'التوقيع') + '" onerror="this.remove()">';
+      media += '<img class="credit-img sig" src="' + esc(BRAND.signature) + '" alt="' + esc(brandValue(BRAND.student) || L('التوقيع', 'Unterschrift')) + '" onerror="this.remove()">';
     }
 
     el.innerHTML = (media ? '<span class="credit-media">' + media + '</span>' : '') + bits.join('');
@@ -1483,8 +1680,9 @@
 
     var fl = $('#footLine');
     if (fl) {
-      fl.textContent = APP_NAME.ar + ' — تطبيق محلي· ' +
-        UNITS.length + ' وحدات · IPv4 فقط';
+      fl.textContent = lang === 'de'
+        ? APP_NAME.ar + ' — lokale App · ' + UNITS.length + ' Einheiten · nur IPv4'
+        : APP_NAME.ar + ' — تطبيق محلي· ' + UNITS.length + ' وحدات · IPv4 فقط';
     }
   }
 
@@ -1494,6 +1692,59 @@
     document.documentElement.dataset.theme = state.theme === 'light' ? 'light' : 'dark';
     var b = $('#themeBtn');
     if (b) b.textContent = state.theme === 'light' ? '☀️' : '🌙';
+  }
+
+  var STATIC_I18N = {
+    nav_home: ['الرئيسية', 'Startseite'],
+    nav_timer: ['المؤقّت', 'Timer'],
+    nav_generator: ['مولّد التمارين', 'Übungsgenerator'],
+    nav_notebook: ['دفتر الأخطاء', 'Fehlerheft'],
+    nav_stats: ['الإحصائيات', 'Statistiken'],
+    nav_settings: ['الإعدادات', 'Einstellungen'],
+    foot_saved: ['البيانات محفوظة في متصفحك', 'Daten werden im Browser gespeichert'],
+    noscript: ['هذا التطبيق يحتاج تشغيل JavaScript في المتصفح.', 'Diese App benötigt JavaScript im Browser.']
+  };
+
+  function applyLangStatic() {
+    var html = document.documentElement;
+    html.lang = lang === 'de' ? 'de' : 'ar';
+    html.dir = lang === 'de' ? 'ltr' : 'rtl';
+
+    $$('[data-i18n]').forEach(function (el) {
+      var k = el.getAttribute('data-i18n');
+      if (STATIC_I18N[k]) el.textContent = STATIC_I18N[k][lang === 'de' ? 1 : 0];
+    });
+
+    var nav = $('#nav');
+    if (nav) nav.setAttribute('aria-label', L('التنقل', 'Navigation'));
+
+    var tb = $('#themeBtn');
+    if (tb) {
+      tb.title = L('تبديل الوضع', 'Design wechseln');
+      tb.setAttribute('aria-label', L('تبديل الوضع', 'Design wechseln'));
+    }
+
+    var lb = $('#langBtn');
+    if (lb) {
+      lb.title = L('تبديل اللغة', 'Sprache wechseln');
+      lb.setAttribute('aria-label', L('تبديل اللغة بين العربية والألمانية (AR | DE)', 'Sprache wechseln: Arabisch / Deutsch (AR | DE)'));
+      $$('[data-lang-opt]', lb).forEach(function (o) {
+        o.classList.toggle('on', o.getAttribute('data-lang-opt') === lang);
+      });
+    }
+
+    if (!(Timer && Timer.st && Timer.st.running)) document.title = appTitle();
+  }
+
+  function setLang(next) {
+    lang = next === 'de' ? 'de' : 'ar';
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    syncDrillLang();
+    if (genState.item) genState.item = null;
+    applyLangStatic();
+    renderCredits();
+    render();
+    Timer.paint();
   }
 
   document.addEventListener('click', function (e) {
@@ -1547,19 +1798,29 @@
     save();
   });
 
+  var langBtn = $('#langBtn');
+  if (langBtn) langBtn.addEventListener('click', function () {
+    setLang(lang === 'de' ? 'ar' : 'de');
+  });
+
   window.addEventListener('hashchange', render);
 
   /* ---------------- التشغيل ---------------- */
 
   applyTheme();
+  applyLangStatic();
   Timer.init();
   renderCredits();
   renderNavBadges();
   render();
+  Timer.paint();
 
   // فحص سريع: إن لم يوجد محتوى أصلًا
   if (!TOTAL) {
     var v = $('#view');
-    if (v) v.innerHTML = '<div class="empty"><span class="big">⚠️</span>لم يُحمَّل أي محتوى. تأكد من وجود ملفات <code>content/unit0.js … unit9.js</code> بجانب index.html.</div>';
+    if (v) v.innerHTML = '<div class="empty"><span class="big">⚠️</span>' + L(
+      'لم يُحمَّل أي محتوى. تأكد من وجود ملفات <code>content/unit0.js … unit9.js</code> بجانب index.html.',
+      'Es wurde kein Inhalt geladen. Prüfe, ob die Dateien <code>content/unit0.js … unit9.js</code> neben index.html liegen.'
+    ) + '</div>';
   }
 })();

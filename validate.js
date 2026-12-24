@@ -156,6 +156,160 @@
     });
   });
 
+  /* ---------------- Einheit 0 auf Deutsch ---------------- */
+  var deUnits = Array.isArray(window.CURRICULUM_DE)
+    ? window.CURRICULUM_DE.slice().sort(function (a, b) {
+      return (a && a.unit || 0) - (b && b.unit || 0);
+    })
+    : [];
+  var de = { present: deUnits.length > 0, title: '', lessons: 0, drills: 0, mcq: 0, input: 0, problems: 0, warnings: 0 };
+  var deErrBefore = errors.length;
+  var deWarnBefore = warnings.length;
+
+  function hasArabic(s) { return /[\u0600-\u06FF]/.test(String(s == null ? '' : s)); }
+
+  if (!deUnits.length) {
+    err('DE · Fehlende deutsche Übersetzung: content/unit0.de.js (Einheit 0) wurde nicht geladen.');
+  } else {
+    var de0 = null;
+    deUnits.forEach(function (u) { if (u && u.unit === 0) de0 = u; });
+    if (!de0) err('DE · Einheit 0 fehlt in window.CURRICULUM_DE.');
+    if (deUnits.length !== 1) warn('DE · CURRICULUM_DE sollte derzeit nur Einheit 0 enthalten (' + deUnits.length + ' Einträge gefunden).');
+
+    var ar0 = null;
+    units.forEach(function (u) { if (u.unit === 0) ar0 = u; });
+
+    if (de0) {
+      de.title = de0.title || '';
+      if (!isStr(de0.title)) err('DE · Einheit 0: title fehlt.');
+      else if (hasArabic(de0.title)) err('DE · Einheit 0: title enthält arabischen Text.');
+      if (!isStr(de0.subtitle)) err('DE · Einheit 0: subtitle fehlt.');
+      else if (hasArabic(de0.subtitle)) err('DE · Einheit 0: subtitle enthält arabischen Text.');
+      if (typeof de0.hours !== 'number' || de0.hours <= 0) err('DE · Einheit 0: hours ungültig.');
+      if (!Array.isArray(de0.lessons) || !de0.lessons.length) {
+        err('DE · Einheit 0: keine Lektionen.');
+      } else if (ar0) {
+        if (de0.lessons.length !== ar0.lessons.length) {
+          err('DE · Einheit 0: Lektionsanzahl (' + de0.lessons.length + ') ≠ Original (' + ar0.lessons.length + ').');
+        }
+        var deQuestions = Object.create(null);
+        de0.lessons.forEach(function (l, li) {
+          de.lessons++;
+          var als = (ar0.lessons || [])[li] || null;
+          var tag = 'DE · Lektion ' + (l && l.id ? l.id : '#' + (li + 1));
+          if (!l || typeof l !== 'object') { err(tag + ': ungültig.'); return; }
+          if (!isStr(l.id)) err(tag + ': id fehlt.');
+          else if (als && l.id !== als.id) err(tag + ': id ≠ Original (' + als.id + ').');
+          ['title', 'goal'].forEach(function (f) {
+            if (!isStr(l[f])) err(tag + ': ' + f + ' fehlt.');
+            else if (hasArabic(l[f])) err(tag + ': ' + f + ' enthält arabischen Text.');
+          });
+          if (typeof l.minutes !== 'number' || l.minutes <= 0) err(tag + ': minutes ungültig.');
+          else if (als && typeof als.minutes === 'number' && l.minutes !== als.minutes) warn(tag + ': minutes ≠ Original.');
+
+          if (!Array.isArray(l.theory) || l.theory.length < 3) {
+            err(tag + ': theory braucht mindestens 3 Punkte.');
+          } else {
+            l.theory.forEach(function (t, ti) {
+              if (!isStr(t)) err(tag + ': theory ' + (ti + 1) + ' ist leer.');
+              else {
+                if (t.indexOf('\n') !== -1) err(tag + ': theory ' + (ti + 1) + ' enthält einen Zeilenumbruch.');
+                if (hasArabic(t)) err(tag + ': theory ' + (ti + 1) + ' enthält arabischen Text.');
+              }
+            });
+            if (als && Array.isArray(als.theory) && l.theory.length !== als.theory.length) {
+              warn(tag + ': Anzahl theory-Punkte (' + l.theory.length + ') ≠ Original (' + als.theory.length + ').');
+            }
+          }
+
+          if (!l.example || typeof l.example !== 'object') {
+            err(tag + ': example fehlt.');
+          } else {
+            if (!isStr(l.example.given)) err(tag + ': example.given fehlt.');
+            else if (hasArabic(l.example.given)) err(tag + ': example.given enthält arabischen Text.');
+            if (!Array.isArray(l.example.steps) || !l.example.steps.length) {
+              err(tag + ': example.steps fehlen.');
+            } else {
+              l.example.steps.forEach(function (st, si) {
+                if (!isStr(st)) err(tag + ': example.steps ' + (si + 1) + ' ist leer.');
+                else if (hasArabic(st)) err(tag + ': example.steps ' + (si + 1) + ' enthält arabischen Text.');
+              });
+              if (als && als.example && Array.isArray(als.example.steps) && l.example.steps.length !== als.example.steps.length) {
+                warn(tag + ': Anzahl example.steps (' + l.example.steps.length + ') ≠ Original (' + als.example.steps.length + ').');
+              }
+            }
+            if (!isStr(l.example.answer)) err(tag + ': example.answer fehlt.');
+            else if (hasArabic(l.example.answer)) err(tag + ': example.answer enthält arabischen Text.');
+          }
+
+          if (!Array.isArray(l.drills) || l.drills.length < 3) {
+            err(tag + ': drills brauchen mindestens 3 Übungen.');
+          } else {
+            if (als && Array.isArray(als.drills) && l.drills.length !== als.drills.length) {
+              err(tag + ': Übungsanzahl (' + l.drills.length + ') ≠ Original (' + als.drills.length + ').');
+            }
+            l.drills.forEach(function (d, di) {
+              de.drills++;
+              var dtag = tag + ' · Übung ' + (di + 1);
+              var ad = (als && Array.isArray(als.drills)) ? als.drills[di] : null;
+              if (!d || typeof d !== 'object') { err(dtag + ': ungültig.'); return; }
+              ['q', 'explain'].forEach(function (f) {
+                if (!isStr(d[f])) err(dtag + ': ' + f + ' fehlt.');
+                else if (hasArabic(d[f])) err(dtag + ': ' + f + ' enthält arabischen Text.');
+              });
+              if (d.type !== 'mcq' && d.type !== 'input') err(dtag + ': type muss mcq oder input sein.');
+              if (ad && ad.type !== d.type) err(dtag + ': type ≠ Original (' + ad.type + ').');
+              if (isStr(d.q)) {
+                var qkey = String(d.q).trim();
+                if (deQuestions[qkey]) warn('DE · Frage doppelt: «' + qkey.slice(0, 60) + '…»');
+                deQuestions[qkey] = true;
+              }
+              if (d.type === 'mcq') {
+                de.mcq++;
+                if (!Array.isArray(d.options) || d.options.length < 2) {
+                  err(dtag + ': options brauchen mindestens 2 Einträge.');
+                } else {
+                  d.options.forEach(function (o, oi) {
+                    if (!isStr(o)) err(dtag + ': Option ' + (oi + 1) + ' ist leer.');
+                    else if (hasArabic(o)) err(dtag + ': Option ' + (oi + 1) + ' enthält arabischen Text.');
+                  });
+                  if (new Set(d.options).size !== d.options.length) err(dtag + ': Optionen doppelt.');
+                  if (ad && Array.isArray(ad.options) && d.options.length !== ad.options.length) {
+                    err(dtag + ': Optionsanzahl (' + d.options.length + ') ≠ Original (' + ad.options.length + ').');
+                  }
+                }
+                if (typeof d.answer !== 'number' || d.answer < 0 || (Array.isArray(d.options) && d.answer >= d.options.length)) {
+                  err(dtag + ': answer (Index) ungültig.');
+                } else if (ad && typeof ad.answer === 'number' && ad.answer !== d.answer) {
+                  err(dtag + ': answer-Index ≠ Original (' + ad.answer + ' → ' + d.answer + ').');
+                }
+              } else if (d.type === 'input') {
+                de.input++;
+                if (!isStr(d.answer)) err(dtag + ': answer fehlt.');
+                else {
+                  if (hasArabic(d.answer)) err(dtag + ': answer enthält arabischen Text.');
+                  if (ad && d.answer !== ad.answer) err(dtag + ': answer ≠ Original (' + ad.answer + ' → ' + d.answer + ').');
+                }
+                if (d.accept && !Array.isArray(d.accept)) err(dtag + ': accept muss ein Array sein.');
+                if (Array.isArray(d.accept)) {
+                  d.accept.forEach(function (a, ai) {
+                    if (!isStr(a)) err(dtag + ': accept ' + (ai + 1) + ' ist leer.');
+                    else if (hasArabic(a)) err(dtag + ': accept ' + (ai + 1) + ' enthält arabischen Text.');
+                  });
+                  if (ad && Array.isArray(ad.accept) && JSON.stringify(ad.accept) !== JSON.stringify(d.accept)) {
+                    err(dtag + ': accept ≠ Original.');
+                  }
+                }
+              }
+            });
+          }
+        });
+      }
+    }
+  }
+  de.problems = errors.length - deErrBefore;
+  de.warnings = warnings.length - deWarnBefore;
+
   /* ---------------- العرض ---------------- */
 
   var verdict = document.getElementById('verdict');
@@ -165,7 +319,10 @@
     ? '✓ المحتوى سليم — ' + totals.lessons + ' درسًا · ' + totals.drills + ' تمرينًا'
     : '✕ وُجد ' + errors.length + ' خطأ يجب إصلاحه') +
     '<small>' + (warnings.length ? warnings.length + ' تحذير (لا يمنع التشغيل) · ' : '') +
-    'آخر فحص: ' + new Date().toLocaleString('ar') + '</small>';
+    'Deutsch (Einheit 0): ' + (de.present
+      ? de.lessons + ' Lektionen · ' + de.drills + ' Übungen · ' + de.problems + ' Fehler · ' + de.warnings + ' Warnungen'
+      : 'nicht geladen') +
+    ' · آخر فحص: ' + new Date().toLocaleString('ar') + '</small>';
 
   document.getElementById('summary').innerHTML =
     '<div class="stat-grid" style="margin-bottom:20px">' +
@@ -197,6 +354,25 @@
     '<th class="num">#</th><th>العنوان</th><th class="num">دروس</th><th class="num">تمارين</th>' +
     '<th class="num">MCQ</th><th class="num">Input</th><th class="num">أخطاء</th><th class="num">تحذيرات</th>' +
     '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '</div>' +
+    '<div class="card" style="margin-top:18px">' +
+    '<h2>النسخة الألمانية · الوحدة 0 (DE)</h2>' +
+    (de.present
+      ? '<div class="table-scroll"><table><thead><tr>' +
+        '<th class="num">#</th><th>Titel</th><th class="num">Lektionen</th><th class="num">Übungen</th>' +
+        '<th class="num">MCQ</th><th class="num">Input</th><th class="num">Fehler</th><th class="num">Warnungen</th>' +
+        '</tr></thead><tbody><tr>' +
+        '<td class="num">0</td>' +
+        '<td>' + esc(de.title || '—') + '</td>' +
+        '<td class="num">' + de.lessons + '</td>' +
+        '<td class="num">' + de.drills + '</td>' +
+        '<td class="num">' + de.mcq + '</td>' +
+        '<td class="num">' + de.input + '</td>' +
+        '<td class="num ' + (de.problems ? 'bad' : 'ok') + '">' + (de.problems ? de.problems : '✓') + '</td>' +
+        '<td class="num ' + (de.warnings ? 'warn' : 'ok') + '">' + (de.warnings ? de.warnings : '✓') + '</td>' +
+        '</tr></tbody></table></div>' +
+        '<p class="muted" style="margin:10px 0 0;font-size:12.5px">Geprüft: gleiche Lektions-IDs und -Reihenfolge, gleiche Aufgabentypen, gleiche Antworten und Options-Indizes, keine arabischen Resttexte.</p>'
+      : '<p class="muted" style="margin:0">Datei <code>content/unit0.de.js</code> wurde nicht geladen.</p>') +
     '</div>';
 
   var issuesHtml = '';

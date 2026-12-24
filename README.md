@@ -106,7 +106,7 @@ net32/
 ├── favicon.svg
 ├── validate.html           # واجهة فحص المحتوى
 ├── validate.js             # مدقّق المخطط
-├── content/                # unit0.js … unit9.js
+├── content/                # unit0.js … unit9.js (unit0.de.js = deutsche Einheit 0)
 ├── assets/
 │   ├── logo.jpg
 │   ├── logo-round.png
@@ -156,5 +156,13 @@ net32/
 - **Content validation:** <https://louai-devsecops.github.io/net32/validate.html>
 - **Stack:** HTML · CSS · Vanilla JavaScript · GitHub Pages
 - **License:** MIT (code) · CC BY-SA 4.0 (content)
+
+## Deutsch
+
+**Net32** ist eine interaktive, offline-fähige Lernplattform für **IPv4**: 10 Einheiten, 65 Lektionen und 317 Übungen – von Bits und Binärzahlen über Subnetzmasken und CIDR bis zu Netzwerk-/Broadcast-Adressen, FLSM und VLSM. Die App läuft vollständig im Browser, ohne Installation, Konto oder Internetverbindung.
+
+- **Sprache:** Umschalter `AR | DE` in der Kopfzeile; die Auswahl wird lokal im Browser gespeichert.
+- **Auf Deutsch verfügbar:** die gesamte Oberfläche (Navigation, Timer, Übungsgenerator, Fehlerheft, Statistiken, Einstellungen) sowie **Einheit 0 (Rechenwerkzeuge)** vollständig.
+- **In Arbeit:** die Einheiten 1–9. In der deutschen Oberfläche sind sie als „Auf Deutsch in Arbeit“ markiert; beim Öffnen einer Lektion erscheint ein Hinweis und der arabische Originalinhalt wird RTL angezeigt.
 
 <div align="center"><sub>صُنع بـ ❤️ لتعليم الشبكات بالعربية · Net32 © 2026</sub></div>

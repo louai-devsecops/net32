@@ -36,18 +36,21 @@
   </a>
 
   <nav class="nav" id="nav" aria-label="التنقل">
-    <a href="#/" data-nav="home">الرئيسية</a>
-    <a href="#/timer" data-nav="timer">المؤقّت</a>
-    <a href="#/generator" data-nav="generator">مولّد التمارين</a>
-    <a href="#/notebook" data-nav="notebook">دفتر الأخطاء<span class="badge" id="nbCount" hidden>0</span></a>
-    <a href="#/stats" data-nav="stats">الإحصائيات</a>
-    <a href="#/settings" data-nav="settings">الإعدادات</a>
+    <a href="#/" data-nav="home"><span data-i18n="nav_home">الرئيسية</span></a>
+    <a href="#/timer" data-nav="timer"><span data-i18n="nav_timer">المؤقّت</span></a>
+    <a href="#/generator" data-nav="generator"><span data-i18n="nav_generator">مولّد التمارين</span></a>
+    <a href="#/notebook" data-nav="notebook"><span data-i18n="nav_notebook">دفتر الأخطاء</span><span class="badge" id="nbCount" hidden>0</span></a>
+    <a href="#/stats" data-nav="stats"><span data-i18n="nav_stats">الإحصائيات</span></a>
+    <a href="#/settings" data-nav="settings"><span data-i18n="nav_settings">الإعدادات</span></a>
   </nav>
 
   <div class="topbar-tools">
     <a id="timerChip" class="timer-chip" href="#/timer" hidden>
       <span class="pulse"></span><span data-t="time">15:00</span>
     </a>
+    <button id="langBtn" class="lang-btn" type="button" title="تبديل اللغة" aria-label="تبديل اللغة بين العربية والألمانية (AR | DE)">
+      <span class="lang-opt" data-lang-opt="ar">AR</span><span class="lang-sep">|</span><span class="lang-opt" data-lang-opt="de">DE</span>
+    </button>
     <button id="themeBtn" class="icon-btn" type="button" title="تبديل الوضع" aria-label="تبديل الوضع">🌙</button>
   </div>
 </header>
@@ -58,7 +61,7 @@
   <div class="foot-line">
     <span id="footLine">Net32 — تطبيق محلي· 10 وحدات · IPv4 فقط</span>
     <span class="foot-sep">·</span>
-    <a href="#/settings">البيانات محفوظة في متصفحك</a>
+    <a id="footSaved" href="#/settings" data-i18n="foot_saved">البيانات محفوظة في متصفحك</a>
   </div>
   <div class="foot-credits" id="footCredits"></div>
 </footer>
@@ -66,11 +69,12 @@
 <div id="toast" class="toast" hidden></div>
 
 <noscript>
-  <p style="padding:2rem;text-align:center">هذا التطبيق يحتاج تشغيل JavaScript في المتصفح.</p>
+  <p style="padding:2rem;text-align:center" data-i18n="noscript">هذا التطبيق يحتاج تشغيل JavaScript في المتصفح.</p>
 </noscript>
 
 <!-- المحتوى: ملفات عادية عبر <script> — تعمل على file:// بلا سيرفر -->
 <script src="content/unit0.js"></script>
+<script src="content/unit0.de.js"></script>
 <script src="content/unit1.js"></script>
 <script src="content/unit2.js"></script>
 <script src="content/unit3.js"></script>
